@@ -24,13 +24,15 @@ data/                           # 绘图数据与绘图代码
   README.md
 ```
 
-各章节文件已经包含章节标题、交叉引用标签和写作提示，正文留空。先在 `sections/frontmatter.tex` 中填写标题和作者，再补充各章内容。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
+各章节文件已经包含章节标题、交叉引用标签和写作提示，正文留空。当前暂用标题为 `Privacy-Preserving Machine Learning`，标题与作者信息统一在 `sections/frontmatter.tex` 中维护。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
 
 ## 图片与绘图材料
 
 论文中使用的图片统一放进 `figures/`。主文件已设置 `\graphicspath{{figures/}}`，章节中可直接写 `\includegraphics[width=\linewidth]{图片文件名}`。
 
 绘图所需的数据和代码统一放进 `data/`，脚本生成的论文图片输出到 `figures/`。具体约定见这两个目录内的说明。
+
+LaTeX 编译中间文件以及项目根目录、`sections/` 中的编译 PDF 已加入 `.gitignore`。`figures/` 中的 PDF 图片正常纳入版本管理；临时构建和检查材料放在 `build/` 或 `tmp/` 中。
 
 ## 参考文献与编译
 
