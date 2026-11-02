@@ -3,4 +3,40 @@
 \section{Related Work}
 \label{sec:related-work}
 
-% TODO: Discuss prior work and explain the differences from this work.
+\noindent\textbf{Secure vertical tree boosting.}
+Homomorphic encryption, secret sharing, and their combinations enable collaborative tree boosting through protected gradient aggregation and split evaluation~\cite{cheng2021secureboost,wu2020pivot,fang2021largescalexgb,zhao2023sgboost,xu2025sgboostplus,lu2023squirrel}.
+Related protocols address surrogate gain evaluation and anonymous record alignment~\cite{han2025securexgb,huang2026anongbdt}, with different numerical objectives and leakage profiles.
+Gibbon~\cite{li2025gibbon} accelerates two-party GBDT training using secure sequenced binary matrix--vector multiplication: it reuses a fixed private bucket matrix across adaptively generated gradient vectors.
+It also represents gains as fractions and compares cross products in a winner tree, eliminating per-candidate inversions.
+Thus, division-free split selection and reuse of static bucket structure are established techniques.
+Our split protocol pursues a different numerical trade-off: bounded residual-log scores retain regularization while avoiding high-degree comparison products, with score approximation distinguished from finite-width selection.
+
+\noindent\textbf{FSS-based tree learning.}
+Function secret sharing (FSS) supports private tree learning from vertical decision trees to boosted ensembles~\cite{chen2023privdt,song2026prixgb}.
+SiGBDT~\cite{jiang2024sigbdt} introduces FSS protocols for histogram construction, Argmax, and node splitting.
+Its histogram protocol reuses masked bucket selectors, but consumes node-specific gradient and Hessian payloads; its selection protocol organizes FSS comparisons and selections as a tournament.
+Guard-GBDT~\cite{song2025guardgbdt} further uses FSS lookup tables for approximate Sigmoid and leaf weights, a division-free gain surrogate, and narrow messages for gradient aggregation.
+These designs offer complementary trade-offs between approximation, message width, and online interaction.
+FSS-DT~\cite{song2026fssdt} combines a division-free classification-tree criterion with distributed comparison functions optimized through 0/1 encoding and early termination.
+Its criterion operates on class counts rather than regularized Newton statistics; applying its techniques to boosting therefore requires separate gain and leaf-value constructions.
+We target repeated wide payloads and communication between these training stages while keeping their numerical effects explicit.
+
+\noindent\textbf{Layer-wise training and secret grouping.}
+Oblivious sorting, discretization, and grouped data structures provide established approaches to secure tree training~\cite{abspoel2021continuous,adams2022ensembles,hamada2023grouped}.
+Subsequent frameworks optimize regrouping, share conversions, and GPU execution~\cite{lin2024ents,bhardwaj2024securetrees,wang2025xgt}; fixed bucket information is also reused in secure GBDT aggregation~\cite{dai2024nodeguard}.
+ESecDT~\cite{zhao2026esecdt} trains classification trees layer by layer in a three-party setting, combining FSS-derived group indicators with replicated secret sharing.
+Its GroupSum and GroupPrefixSum protocols reuse indicators across payloads, and GroupSum already aggregates group values and broadcasts them to their members.
+Consequently, neither layer-wise execution nor aggregation followed by broadcast alone distinguishes our approach.
+Our aggregation protocol combines private bucket indices and incremental secret paths with tree-wide masked gradient and Hessian payloads.
+Our terminal protocol binds the final owner-private split to both leaf-statistic delivery and sample prediction updates across an intervening leaf solver.
+These choices specialize secret grouping to the dependencies of two-party GBDT training.
+
+\noindent\textbf{FSS primitives and protocol composition.}
+Mixed-mode and fixed-point FSS, secure sorting and selection, and systems for neural-network computation provide efficient nonlinear evaluation, selection, and representation conversion~\cite{boyle2021mixedmode,agarwal2024fssselection,jawalkar2024orca,gupta2024sigma}.
+Recent work also studies function fusion and repeated evaluation~\cite{ma2026fusefss,song2026streamingfss}.
+Hidden normalization and approximate division are also established in secure decision-tree protocols~\cite{chen2023privdt}.
+These results establish that low-round selection, masked-input composition, and fused nonlinear evaluation are general tools.
+Our focus is their specialization to the GBDT training dependency graph: coordinating secret-partition aggregation, bounded residual scoring with a preprocessed 32-bit garbled-circuit selector, and reusable terminal routing with a bounded mixed-width leaf solver.
+Coordinating these stages reduces repeated payload transmissions and dependent online exchanges under trusted-dealer preprocessing.
+The leaf solver uses a declared logistic input domain to constrain the quotient, polynomial approximation, and intermediate widths; its numerical error is separate from the exact routing of supplied statistics and leaf values.
+Numerical approximation, local evaluation, and preprocessing storage remain distinct costs of this design.

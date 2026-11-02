@@ -7,14 +7,13 @@
 ```text
 main.tex                         # 论文编译入口
 IEEEtran.cls                     # IEEE 排版类
-ref.bib                          # 统一的 BibTeX 文献库，当前为空
+ref.bib                          # 统一的 BibTeX 文献库
 sections/
   frontmatter.tex                # 标题、作者与单位
   abstract.tex                   # 摘要与关键词
   intro.tex                      # 引言
   related_work.tex               # 相关工作
-  preliminaries.tex              # 预备知识与符号
-  problem_formulation.tex        # 问题定义
+  background.tex                 # 背景与预备知识
   method.tex                     # 方法
   experiments.tex                # 实验
   conclusion.tex                 # 结论
@@ -24,7 +23,7 @@ data/                           # 绘图数据与绘图代码
   README.md
 ```
 
-各章节文件已经包含章节标题、交叉引用标签和写作提示，正文留空。当前暂用标题为 `Privacy-Preserving Machine Learning`，标题与作者信息统一在 `sections/frontmatter.tex` 中维护。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
+Related Work 已写入英文初稿和文献引用；其余章节保留章节标题、交叉引用标签和写作提示，等待后续撰写。当前暂用标题为 `Privacy-Preserving Machine Learning`，标题与作者信息统一在 `sections/frontmatter.tex` 中维护。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
 
 ## 图片与绘图材料
 
@@ -38,13 +37,16 @@ LaTeX 编译中间文件以及项目根目录、`sections/` 中的编译 PDF 已
 
 所有 BibTeX 条目统一添加到 `ref.bib`，正文用 `\cite{文献键}` 引用，参考文献按 IEEEtran 样式排版。
 
-当前章节与文献库均为空，可以在项目根目录用以下命令检查排版：
+在项目根目录用以下完整流程编译正文、文献与交叉引用：
 
 ```sh
 pdflatex -interaction=nonstopmode -halt-on-error main.tex
+bibtex main
+pdflatex -interaction=nonstopmode -halt-on-error main.tex
+pdflatex -interaction=nonstopmode -halt-on-error main.tex
 ```
 
-添加文献条目并在正文引用后，用以下命令完成文献与交叉引用的编译：
+也可以使用以下命令自动完成所需编译轮次：
 
 ```sh
 latexmk -pdf main.tex
