@@ -12,18 +12,20 @@ sections/
   frontmatter.tex                # 标题、作者与单位
   abstract.tex                   # 摘要与关键词
   intro.tex                      # 引言
-  related_work.tex               # 相关工作
-  background.tex                 # 背景与预备知识
-  method.tex                     # 方法
-  experiments.tex                # 实验
-  conclusion.tex                 # 结论
+  background.tex                 # II. Preliminaries
+  problem_and_threat_model.tex   # III. Problem Formulation
+  method.tex                     # IV. The LIFT Framework
+  security_analysis.tex          # V. Security and Correctness
+  experiments.tex                # VI. Performance Evaluation
+  related_work.tex               # VII. Related Work
+  conclusion.tex                 # VIII. Conclusion
 figures/                         # 论文使用的实验图、方法图
   README.md
 data/                           # 绘图数据与绘图代码
   README.md
 ```
 
-Related Work 已写入英文初稿和文献引用；其余章节保留章节标题、交叉引用标签和写作提示，等待后续撰写。当前暂用标题为 `Privacy-Preserving Machine Learning`，标题与作者信息统一在 `sections/frontmatter.tex` 中维护。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
+Preliminaries、Problem Formulation 和 Related Work 已写入英文初稿和文献引用；其余章节保留章节标题、交叉引用标签和写作提示，等待后续撰写。章节顺序遵循研究写作大纲，Introduction 的完整正文最后撰写。当前工作标题为 `LIFT: Fast Secure GBDT Training via Secret-Partition Reuse`，标题与作者信息统一在 `sections/frontmatter.tex` 中维护。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
 
 ## 图片与绘图材料
 

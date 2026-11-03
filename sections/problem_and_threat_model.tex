@@ -1,0 +1,39 @@
+% !TeX root = ../main.tex
+
+\section{Problem Formulation}
+\label{sec:problem-formulation}
+
+\subsection{System Model}
+\label{sec:system-model}
+
+Two parties $P_0$ and $P_1$ hold vertically partitioned data $X=X_0\Vert X_1\in\mathbb R^{N\times F}$, where $P_a$ owns $F_a$ feature columns and $F_0+F_1=F$.
+The $N$ samples are aligned across parties, and, without loss of generality, $P_0$ holds the label vector $\mathbf y$.
+Each feature owner locally discretizes its columns into bins.
+The parties agree on the bin counts, candidate ordering, initial prediction, and training parameters $T,D,\eta,\lambda$.
+With $B_f$ bins for feature $f$, there are $K=\sum_f(B_f-1)$ candidate boundaries; uniform bin counts give $K=F(B-1)$.
+
+The goal of LIFT is to jointly train $T$ binary-logistic boosting trees while protecting both parties' data and intermediate statistics.
+Each tree is a fixed-depth full binary tree: the root has depth $0$, all leaves have depth $D$, and each internal node is split.
+Thus each tree has $2^D$ leaves and $2^{D+1}-1$ nodes.
+The numerical training procedure specifies its fixed-point representation, split-ranking rule, and leaf-value approximation; their constructions and guarantees are developed in Section~\ref{sec:method}.
+
+Following the distributed model representation used in secure vertical tree learning~\cite{lu2023squirrel,li2025gibbon}, the owner of each selected split is public, whereas its feature and bin boundary are revealed only to that owner.
+Each party retains its own split rules and additive shares of the leaf weights.
+Training prediction scores remain shared throughout boosting, linking one tree to the next without revealing per-sample predictions.
+
+\subsection{Threat Model}
+\label{sec:threat-model}
+
+We consider a static semi-honest adversary that corrupts at most one online party.
+The corrupted party follows the protocol and attempts to infer additional information from its input, received messages, randomness, and output.
+Communication channels are authenticated and confidential.
+
+An independent trusted dealer performs input-independent preprocessing, generating FSS keys and correlated material for arithmetic computation and garbled circuits~\cite{boyle2021mixedmode,jiang2024sigbdt}.
+It distributes the appropriate material separately to each party and does not collude with either.
+The dealer uses public parameters and its randomness; private features, labels, and training statistics are supplied only to the online computation.
+
+We adopt simulation-based security~\cite{lindell2017simulation}.
+For either corrupted party, its protocol view must be computationally simulatable from its own input, prescribed output, and public parameters.
+The prescribed output includes the split-owner information and that party's distributed model described above.
+Node memberships, gradients, histograms, candidate scores, and the other party's split rules are protected under this definition.
+The security definition uses the specified numerical training functionality; the effects of scoring and leaf-value approximations are characterized by numerical analysis and model-quality evaluation.

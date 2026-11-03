@@ -3,4 +3,78 @@
 \section{Preliminaries}
 \label{sec:preliminaries}
 
-% TODO: Define the notation and background needed by the paper.
+\subsection{Gradient Boosting Decision Trees}
+\label{sec:prelim-gbdt}
+
+GBDT sequentially fits regression trees to improve an additive prediction model~\cite{friedman2001gbm}.
+We consider histogram-based training with binary logistic loss and $L_2$ leaf regularization~\cite{chen2016xgboost}.
+For $N$ samples with $F$ features, let $z_i^{(t-1)}$ be sample $i$'s prediction score at boosting round $t$ and $y_i\in\{0,1\}$ its label.
+With $p_i=\sigma(z_i^{(t-1)})$ and $\sigma(z)=1/(1+\exp(-z))$, the gradient and Hessian are
+\begin{equation}
+g_i=p_i-y_i,\qquad h_i=p_i(1-p_i).
+\label{eq:gradients}
+\end{equation}
+The vectors $\mathbf g$ and $\mathbf h$ remain fixed while constructing this tree.
+
+Feature $f$ is discretized into $B_f$ bins; let $b_{i,f}$ be sample $i$'s bin and define $M^{(f)}_{b,i}=\mathbf 1[b_{i,f}=b]$.
+For node $j$, let $m_{j,i}$ indicate membership; equivalently, $m_{j,i}=\mathbf 1[q_i=j]$ for a node-assignment vector $\mathbf q$ at the current depth.
+Its histogram entries are
+\begin{equation}
+\begin{aligned}
+G_j^{f,b}&=\sum_{i=1}^{N}m_{j,i}M^{(f)}_{b,i}g_i,\\
+H_j^{f,b}&=\sum_{i=1}^{N}m_{j,i}M^{(f)}_{b,i}h_i.
+\end{aligned}
+\label{eq:histogram}
+\end{equation}
+The node totals are $G_j=\sum_i m_{j,i}g_i$ and $H_j=\sum_i m_{j,i}h_i$.
+
+A candidate $k=(f,b)$, with $1\le b<B_f$, splits at a bin boundary: $G_{L,k}=\sum_{u\le b}G_j^{f,u}$ and $G_{R,k}=G_j-G_{L,k}$, with analogous definitions for $H$.
+For a fixed node, ranking the regularized split gains is equivalent to ranking
+\begin{equation}
+S_{j,k}=\frac{G_{L,k}^{2}}{H_{L,k}+\lambda}
+       +\frac{G_{R,k}^{2}}{H_{R,k}+\lambda},
+\label{eq:split-score}
+\end{equation}
+where $\lambda>0$; the parent contribution and split penalty are common to all candidates~\cite{chen2016xgboost}.
+Once a split is selected, its condition vector $\mathbf c_j$ determines child membership by $\mathbf m_L=\mathbf m_j\odot\mathbf c_j$ and $\mathbf m_R=\mathbf m_j-\mathbf m_L$.
+Here $\odot$ denotes elementwise multiplication.
+For leaf $j$ and learning rate $\eta$, the reference leaf weight and prediction update are
+\begin{align}
+w_j&=-\frac{G_j}{H_j+\lambda},\label{eq:leaf-weight}\\
+z_i^{(t)}&=z_i^{(t-1)}+\eta\sum_{j\in\mathcal L_t}m_{j,i}w_j,
+\label{eq:prediction-update}
+\end{align}
+where $\mathcal L_t$ is the leaf set.
+
+\subsection{Secret Sharing and FSS}
+\label{sec:prelim-fss}
+
+We write $[x]$ for additive shares over $\mathbb Z_{2^\ell}$, satisfying $[x]_0+[x]_1=x\bmod 2^\ell$.
+Boolean shares reconstruct by XOR; a subscript $\mathsf B$ distinguishes them from arithmetic shares.
+Real values use signed fixed-point encoding with $\ell_f$ fractional bits; arithmetic bounds and truncation points are specified with each protocol.
+
+FSS splits a function into succinct keys for local evaluation~\cite{boyle2015fss}.
+Key generation $(k_0,k_1)\leftarrow\operatorname{Gen}(\varphi)$ produces keys satisfying
+\begin{equation}
+\operatorname{Eval}(0,k_0,x)+\operatorname{Eval}(1,k_1,x)=\varphi(x).
+\label{eq:fss-correctness}
+\end{equation}
+The sum is in the output group.
+Either key hides the function's private parameters, subject to the public function family and domains.
+A distributed point function (DPF) shares $\beta\mathbf 1[x=\alpha]$, while a distributed comparison function (DCF) shares $\beta\mathbf 1[x<\alpha]$.
+Vector outputs are reconstructed componentwise.
+
+FSS supports secure evaluation on masked inputs~\cite{boyle2021mixedmode}.
+For secret masks $r_x,r_y$, the dealer shares the function $\psi(u)=\varphi(u-r_x)+r_y$.
+The parties open $\hat x=x+r_x$ and locally evaluate their keys, obtaining shares $[\hat y]$ of $\hat y=\varphi(x)+r_y$.
+Arithmetic shares of the unmasked result follow by subtracting $[r_y]$.
+Thus $[y]$, $[\hat y]$, and the opened masked value $\hat y$ denote distinct representations.
+
+\subsection{Secure Two-Party Computation}
+\label{sec:prelim-2pc}
+
+Additive sharing permits local addition and multiplication by public constants.
+Secret multiplication can use preprocessed Beaver triples $[a],[b],[c]$ with $c=ab$: the parties open $x-a$ and $y-b$ to obtain shares of $xy$~\cite{beaver1992triples}.
+Secure truncation restores the scale after fixed-point products~\cite{boyle2021mixedmode}.
+Garbled circuits evaluate Boolean computations on encoded wire labels, supporting comparisons and conditional selection~\cite{zahur2015halfgates}.
+We use their preprocessing form together with arithmetic/Boolean representation conversions, so shared arithmetic statistics can feed a Boolean selector and its output can enter subsequent arithmetic computation~\cite{boyle2021mixedmode}.

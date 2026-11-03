@@ -1,5 +1,8 @@
 New_IEEEtran_how-to.tex
 fig1.png
+.local-tools/
+*.DS_Store
+
 
 # LaTeX intermediate files, regardless of the document name or directory.
 *.aux
@@ -42,4 +45,7 @@ fig1.png
 # Temporary build and verification files.
 /build/
 /tmp/
+
+# Local Overleaf MCP runtime and login session.
+/.local-tools/overleaf-mcp-rt/
 
