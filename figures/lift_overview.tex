@@ -1,0 +1,27 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage{amsmath}
+\usepackage{times}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\begin{document}
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw,rounded corners=2pt,align=center,text width=60mm,inner sep=5pt},
+  arrow/.style={-{Stealth[length=2mm]},thick},
+  note/.style={font=\scriptsize,align=center,fill=white,inner sep=2pt}
+]
+\node[box,fill=black!3] (input) {Tree input\\Original $[\mathbf g],[\mathbf h]$ and private bins};
+\node[box,fill=blue!7,below=7mm of input] (agg) {$\Pi_{\mathsf{Agg}}$\\Secret partition and histograms};
+\node[box,fill=green!8,below=7mm of agg] (split) {$\Pi_{\mathsf{BestSplit}}$\\Residual scoring and split selection};
+\node[box,fill=orange!10,below=10mm of split] (leaf) {$\Pi_{\mathsf{Leaf}}$\\Leaf statistics $\rightarrow$ leaf values\\$\rightarrow$ sample prediction updates};
+\node[box,fill=black!3,below=7mm of leaf] (output) {Updated $[\mathbf z^{(t)}]$\\Next boosting tree};
+\draw[arrow] (input) -- (agg);
+\draw[arrow] (agg) -- (split);
+\draw[arrow] (split) -- node[note,right] {final splits} (leaf);
+\draw[arrow] (leaf) -- (output);
+\coordinate (loop) at ($(agg.west)+(-12mm,0)$);
+\draw[arrow] (split.west) -- ++(-12mm,0) -- (loop) -- (agg.west);
+\node[note,rotate=90] at ($(loop)+(-5mm,-9mm)$) {next internal layer};
+\draw[arrow,dashed,black!60] (agg.east) -- ++(8mm,0) |- (leaf.east);
+\node[note,rotate=90] at ($(split.east)+(13mm,0)$) {reuse parent path and G/H};
+\end{tikzpicture}
+\end{document}
