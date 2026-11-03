@@ -1,0 +1,62 @@
+% !TeX root = ../supplement.tex
+\section{Additional Protocol Details}
+\label{sec:supp-protocols}
+
+\subsection{Private Factors and Masked Quadratic Gates}
+For a private bit $u_p$ at $P_p$, let $d_p=u_p\oplus r_p$, and let $[r_0r_1]_{\mathsf B,p}$ be the dealer's Boolean shares of the mask product. The output shares are
+\begin{equation}
+\begin{aligned}
+{[u_0u_1]}_{\mathsf B,0}&=[r_0r_1]_{\mathsf B,0}\oplus d_1r_0\oplus d_0d_1,\\
+{[u_0u_1]}_{\mathsf B,1}&=[r_0r_1]_{\mathsf B,1}\oplus d_0r_1.
+\end{aligned}
+\label{eq:supp-private-product}
+\end{equation}
+Their XOR is $(d_0\oplus r_0)(d_1\oplus r_1)$. At a given depth, the right-child memberships of distinct parents are disjoint. Their XOR is therefore the next path bit. The public tree shape stays fixed.
+
+For the score gate, write $\hat x=x+r_x$, and set
+$\kappa_\Delta=r_Qr_{G_L}-r_Gr_a+r_\Delta$ and
+$\kappa_V=r_ar_Q-r_a^2+r_V$.
+Suppressing the statistics-encoding bars, the following expressions reconstruct fresh masked outputs:
+\begin{equation}
+\begin{aligned}
+\widehat\Delta={}&\hat Q\hat G_L-\hat G\hat a
+-\hat Qr_{G_L}-\hat G_Lr_Q\\
+&+\hat Gr_a+\hat ar_G+\kappa_\Delta,\\
+\widehat V={}&\hat a\hat Q-\hat a^2
+-\hat ar_Q-\hat Qr_a+2\hat ar_a+\kappa_V.
+\end{aligned}
+\label{eq:supp-quadratic-gates}
+\end{equation}
+Every secret term on the right is pre-shared; its coefficient is public online. Parent masks may be reused within this fixed batch, while output masks and independently generated FSS keys are fresh. These are expansions of $\Delta=QG_L-Ga$ and $V=a(Q-a)$, rather than products of candidate fractions.
+
+\subsection{The Leaf Routing Basis}
+For a final internal parent, put $m=\mathbf1[q_i=j]$ and $d_j=r^R_{v,j}-r^L_{v,j}$. The vector point function has the nine payload coordinates
+\begin{equation}
+(1,r_g,r_h,r^b,r_gr^b,r_hr^b,r_v^L,d_j,d_jr^b).
+\label{eq:supp-nine-coordinates}
+\end{equation}
+Its point is the existing parent-path mask. Each possible parent and feature owner has its own coordinate block; this public layout lets preprocessing precede split selection. With $\omega=1-2\hat b$, evaluation gives
+$m^R=\hat bm+\omega r^bm=mb$.
+The last three coordinates give
+$r_v^Lm+d_jm^R$, the mask of the sample's selected leaf value.
+Evaluating all coordinates once thus supplies both the statistics correction and the later prediction correction. The retained values are shares of $m,m^R$, and the per-sample summed correction, not a revealed routing matrix.
+
+\subsection{Exact Truncation and Signed Decoding}
+\label{sec:supp-truncation}
+Let $Z$ be the signed Q117 leaf product, represented in $\mathbb Z_{2^{128}}$. For a uniform mask $r$, open $U=(Z+r)\bmod2^{128}$ once. Put $h=101$, $P=2^{27}$, and write $U=2^hU_{\rm hi}+U_{\rm lo}$ and $r=2^hr_{\rm hi}+r_{\rm lo}$ using unsigned representatives. A DCF with threshold $r_{\rm lo}$ and unit payload gives shares of
+\begin{equation}
+\begin{aligned}
+c_{\rm carry}&=\mathbf1[U_{\rm lo}<r_{\rm lo}],\\
+v&=\operatorname{signed}_{27}\bigl((U_{\rm hi}-r_{\rm hi}-c_{\rm carry})\bmod P\bigr).
+\end{aligned}
+\label{eq:supp-carry-truncation}
+\end{equation}
+Subtracting $r$ from $U$ borrows exactly $c_{\rm carry}$ from the high part, so this is $\lfloor Z/2^{101}\rfloor$ whenever the result lies in the signed 27-bit range.
+
+For signed decoding, define $R=r_{\rm hi}$, $t=(R+P/2)\bmod P$, and $a_{\rm dec}=-R-P\mathbf1[R<P/2]$. Then
+\begin{equation}
+\operatorname{signed}_{27}((U_{\rm hi}-R)\bmod P)
+=U_{\rm hi}+a_{\rm dec}+P\mathbf1[U_{\rm hi}<t].
+\label{eq:supp-signed-decoder}
+\end{equation}
+One threshold DCF and an independently random additive sharing of $a_{\rm dec}$ implement this expression over $\mathbb Z_{2^{64}}$. In the declared leaf domain, both the corrected result and its value before subtracting $c_{\rm carry}$ are strictly inside the signed range. The parties can therefore subtract the carry shares after decoding. This adds one 101-bit-input DCF per leaf, with no additional opening or communication round. Padding its input domain to 128 bits preserves the comparison.

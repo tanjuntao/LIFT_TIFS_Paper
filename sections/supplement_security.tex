@@ -1,0 +1,53 @@
+% !TeX root = ../supplement.tex
+\section{Security Proof}
+\label{sec:supp-security}
+
+\subsection{Functionality and Simulation Interface}
+Let $\mathcal F_{\mathsf{LIFT}}$ execute the numerical training procedure in the main manuscript on $X_0,X_1,\mathbf y$. Its public parameters include dimensions, feature ownership, bin domains, candidate ordering, tree shape, fixed-point formats, approximation tables, and the training hyperparameters. It uses the declared Sigmoid and arithmetic-conversion functionalities, the residual log score, the tolerance tournament, and the leaf polynomial followed by the exact floor in Eq.~\eqref{eq:supp-carry-truncation}. Any randomness in an arithmetic-conversion functionality is part of that functionality.
+
+For every internal node, it releases the selected owner to both parties and the selected candidate only to that owner. It returns the distributed split rules and additive shares of the learning-rate-scaled leaf values. Intermediate prediction scores and all node statistics remain internal. A uniformly random share of each final leaf value can be selected for either party, with the other share fixed by reconstruction. Input-independent dealer material is included in the simulated view.
+
+Fix a corrupted party $P_p$. The simulator receives the public parameters, $P_p$'s features and labels when applicable, the public owner sequence, its own selected rules, and its final leaf shares. For an internal shared value, the simulator records the corrupted party's actual local expression. The unobserved honest share is its complement to the value of the ideal computation; the simulator need not learn that value. This is the usual share-valued interface when composing secure arithmetic with secret-shared inputs. A prescribed final output share is handled separately below.
+
+\subsection{Joint Preprocessing and Masked Wires}
+\begin{lemma}[Masked-wire simulation]
+\label{lem:supp-masked-wires}
+Consider the public-shape circuit for one LIFT tree. Suppose its arithmetic, conversion, and garbled-circuit subprotocols are secure for their stated functionalities, and its vector FSS schemes hide the complete offset functions with the declared public domains. Independent key-generation randomness and independently shared output-mask constants suffice to simulate its masked wires and local linear evaluations jointly, preserving repeated uses of the same wire.
+\end{lemma}
+
+\noindent\emph{Proof.}
+We instantiate the FSS offset-gate transformation~\cite{main-boyle2021mixedmode}, using product groups for vector outputs. A gate on hidden $x$ evaluates an offset function on its opened encoding $\hat x$, with a fresh mask on each newly opened output wire. Additive-share outputs may remain unopened until the next secure gate masks them. Their local shares are retained as that gate's inputs, rather than replaced by independently sampled shares.
+
+The aggregation offset function is obtained by substituting the XOR-masked path and bin into the node/bin indicator and $g=\hat g-r_g$, $h=\hat h-r_h$ into its weights. Its coefficients are precisely the three point-function coordinates in Eq.~\maineqref{eq:lift-vector-dpf}. The masked quadratic gates use Eq.~\eqref{eq:supp-quadratic-gates}; normalization, log tables, and exact floor use their offset comparison/polynomial gates. Thus their key descriptions depend on masks and public formats, rather than on the hidden training values. Independent additive splittings hide the shares of mask products and output constants.
+
+For the leaf layer, consider the forward and reverse expressions together as one causal, vector-valued offset computation. The forward output does not depend on the future leaf input. Substitution of $g=\hat g-r_g$, $h=\hat h-r_h$, $b=\hat b+(1-2\hat b)r^b$, and $v=\hat v-r_v$ gives exactly the nine coefficients in Eq.~\eqref{eq:supp-nine-coordinates}. The same vector point key supplies all of them. It is consequently one joint function-sharing object, including the future $r_v$ coefficients; the two directions are not modeled as unrelated keys or unrelated masks. Independent masks at the solver interface protect the forward statistics, and fresh masks protect the solver's later leaf inputs to the reverse expression.
+
+To see that the causal use preserves the offset-gate argument, expose masked wires in order. For a fresh hidden input or output, its unopened mask can be completed to the selected public encoding without changing the already fixed corrupted share. The independently generated FSS keys for the associated offset functions hide this completion. Replace these keys with their one-party simulators using a hybrid over complete keys, retaining every coordinate of a vector key together. The key simulators use only public domains. With those keys replaced, all local evaluations, including evaluations at later public queries, are efficient postprocessing of the same simulated state. Independent key generation permits this hybrid even when the hidden parameters share masks. The secure subprotocol interfaces preserve the reconstructed values through the unobserved honest complements.
+
+This induction does not resample a previously exposed wire. A static masked bin is one input wire reused across trees; a G/H encoding is one wire reused within its tree; a masked path at the next depth extends its existing prefix with one fresh bit. The retained leaf basis is evaluated once and reused unchanged. These repeated uses are fan-out or local linear operations in the same circuit. They create no second encoding of a changed secret under an old mask.
+
+An owner-private mask is handled differently from a hidden shared mask. If the corrupted party owns a branch, the simulator computes its opening from the party's known branch and sampled private mask. If the honest party owns it, the fresh owner-private mask hides that opening. Preprocessing supplies independent masks for every parent and both possible owners. The selected owner merely chooses a public coordinate block already present in the joint view. This completes the masked-wire simulation, including the leaf solver between the two causal directions.\hfill$\square$
+
+\subsection{Proof of the Main Security Theorem}
+\label{sec:supp-full-simulation}
+We prove Theorem~\mainref{thm:lift-security} through the following hybrids. All hybrids preserve the complete corrupted-party state, including its preprocessing and all cached local values.
+
+\noindent\textbf{Secure subcalls.}
+Replace each arithmetic, Boolean conversion, and preprocessed garbled-circuit invocation by its simulator. The input shares supplied by the corrupted party are the expressions already computed from its state. The ideal share-valued calls preserve their underlying values through the honest complements. The selector is simulated with its prescribed public owner and owner-targeted candidate output. Sequential composition of these secure calls changes the view by a negligible amount.
+
+\noindent\textbf{Aggregation and split selection.}
+Apply Lemma~\ref{lem:supp-masked-wires} to the root, then to each internal depth. The simulator samples the static masked bins once and tree-level G/H encodings once, with the owner-private exceptions described in the lemma. It computes the public point queries from those encodings and evaluates its simulated vector keys locally. It maintains each party's private-factor product state and appends just the new masked path bit. The residual gates preserve the same parent masks across their candidate batch. The score-to-GC exchange is simulated as the masked input of the same selector, with the Ring32 reduction performed locally. No score or residual is opened.
+
+\noindent\textbf{Leaf forward pass and solver.}
+Extend the same state with the leaf vector key, its selected owner block, and the masked branch encodings. Retain the local $[m]_p,[m^R]_p,[R_i]_p$ obtained from this key. The simulated solver receives the resulting local statistic shares; it is not given an independent substitute for them. The 128-bit product and carry-corrected truncation are covered by the secure subcalls and offset-gate simulation. The full $U$ is masked, while the low-bit comparison restores an exact floor. There is no rounding outcome whose correlation with a public low part has to be released by the ideal functionality.
+
+\noindent\textbf{Prescribed model shares.}
+The decoder's constant $a_{\rm dec}$ is split with randomness independent of every FSS key and other constant splitting. Its share is unused before the leaf decoder. Let $e_p(U)$ be the corrupted party's local contribution from the public $U_{\rm hi}$ and the two DCF evaluations, including the carry subtraction. For a prescribed final share $[v]_p$, set
+\begin{equation}
+[a_{\rm dec}]_p=[v]_p-e_p(U)\pmod{2^{64}}.
+\label{eq:supp-output-programming}
+\end{equation}
+This is the real conditional distribution: for fixed remaining local state, the independently random bias share is in bijection with $[v]_p$. The honest bias share is its complement to $a_{\rm dec}$. Programming this splitting changes neither the decoded value nor any earlier local evaluation. It also avoids an assumption that point-function evaluations themselves are independent uniform output shares.
+
+\noindent\textbf{Reverse pass and boosting.}
+The masked leaf encoding is simulated once and used in the retained linear expression of Eq.~\maineqref{eq:lift-backfill}. It is not resampled for different samples or parents. Mask completion and the retained correction preserve its relation to the solver output. The reverse pass sends no additional message and performs no new FSS query; all of its local state is determined by the joint view already simulated. Its reconstructed update is the selected leaf value by Lemma~\ref{lem:supp-routing}. This update feeds the next secure gradient computation as a shared input. Refreshing the next tree's masks and keys repeats the same argument while retaining the original static-bin wires. Induction over the public $T$ trees yields a simulator from exactly the inputs and outputs of $\mathcal F_{\mathsf{LIFT}}$. A polynomial number of key and subprotocol hybrids contributes only a negligible total distinguishing advantage.\hfill$\square$

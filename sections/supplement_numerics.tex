@@ -1,0 +1,119 @@
+% !TeX root = ../supplement.tex
+\section{Correctness and Numerical Bounds}
+\label{sec:supp-numerics}
+
+\subsection{Exact Aggregation and Prediction Updates}
+\begin{lemma}[Partition and routing correctness]
+\label{lem:supp-routing}
+Given valid input encodings and the specified full binary tree, $\Pi_{\mathsf{Agg}}$ computes the exact ring histograms, and $\Pi_{\mathsf{Leaf}}$ delivers exact leaf statistics and the selected supplied leaf value to each sample. These operations add no fixed-point error.
+\end{lemma}
+
+\noindent\emph{Proof.}
+Equation~\eqref{eq:supp-private-product} reconstructs the conjunction of the parties' private factors. The factors encode exactly the ancestor conditions owned by each party. Disjoint parent memberships make their right-child XOR the next branch bit, establishing the path invariant by induction on depth. In Eq.~\maineqref{eq:lift-query}, equality with the point is equivalent to the actual node and bin. The reconstructed histogram contribution is therefore $(\hat g-r_g)mM=gmM$, and likewise for $h$. Parent-minus-left gives the exact right histogram.
+
+At the final internal layer, $b=\hat b+(1-2\hat b)r^b$ implies $m^R=mb$. The right-gradient correction reconstructs
+$\hat gm^R-\hat br_gm-(1-2\hat b)r_gr^bm=gm^R$.
+The Hessian identity is identical, and the left statistics follow by subtraction. The retained correction is
+$R_i=\sum_j(r^L_{v,j}m_{j,i}+(r^R_{v,j}-r^L_{v,j})m^R_{j,i})$.
+Substituting $\hat v=v+r_v$ into Eq.~\maineqref{eq:lift-backfill} cancels this correction and gives
+\begin{equation}
+\Delta z_i=\sum_j\bigl((m_{j,i}-m^R_{j,i})v^L_j+m^R_{j,i}v^R_j\bigr).
+\label{eq:supp-route-correct}
+\end{equation}
+Exactly one leaf is selected. Selector bits are unscaled, and $v$ already includes the learning rate.\hfill$\square$
+
+\subsection{Log Approximation and Split Selection}
+Write a positive integer as $x=2^ey$, $y\in[1,2)$, and round $y$ down to the grid of spacing $2^{-q}$. If each public log coefficient is rounded down with error at most $\varepsilon_{\rm coef}$, then
+\begin{equation}
+0\le\log_2x-2^{-24}\mathcal L_q(x)\le\varepsilon_q,
+\quad \varepsilon_q=\log_2(1+2^{-q})+\varepsilon_{\rm coef}.
+\label{eq:supp-log-error}
+\end{equation}
+The dyadic exponent selects a normalization scale; the mantissa grid selects the log coefficient. This explains the additive $O(\ell+2^q)$ threshold count rather than an exponent-by-grid product.
+
+For completeness, public coefficients can be certified without assuming an exact floating-point logarithm. For $z=(y-1)/(y+1)\in[0,1/3]$,
+\begin{equation}
+\ln y=2\sum_{a=0}^{23}\frac{z^{2a+1}}{2a+1}+E,
+\quad 0\le E\le\frac{2z^{49}}{49(1-z^2)}.
+\label{eq:supp-log-certificate}
+\end{equation}
+Rational bounds on this expression and on $\ln2$ give certified lower Q24 coefficients. At $q=8$, the resulting coefficient error is at most $2\cdot2^{-24}$ on all grid points.
+
+For each candidate, use the integer residual and denominator encodings from the main manuscript to define
+$\bar R_k=2^{-2f_{\rm stat}}\bar\Delta_k^2/\bar V_k$.
+Subtract the common offset $2f_{\rm stat}$ from the decoded nonzero score and call the result $\sigma_k$. Equation~\eqref{eq:supp-log-error} implies
+\begin{equation}
+-2\varepsilon_q\le\sigma_k-\log_2\bar R_k\le\varepsilon_q.
+\label{eq:supp-score-error}
+\end{equation}
+At a tournament comparison, keeping the left unless the right exceeds it by $\tau=1024\cdot2^{-24}$ loses at most $\tau$ relative to the larger input score. For $h_{\rm tour}=\lceil\log_2K\rceil$, induction on the tournament gives
+\begin{equation}
+\bar R_{k^\star}\ge\alpha\max_k\bar R_k,
+\qquad \alpha=2^{-(3\varepsilon_q+h_{\rm tour}\tau)}.
+\label{eq:supp-ranking-bound}
+\end{equation}
+The log error enters once at each endpoint, totaling $3\varepsilon_q$; only the tolerance accumulates with tournament height. A zero residual has the sentinel score, separated from every nonzero score by more than the tolerance. If all residuals vanish, the bound holds as $0\ge0$. For $q=8,K=112$, $\alpha>0.988$. Ring32 encoding and 33-bit signed tolerance comparisons preserve this declared score rule exactly.
+
+\subsection{Error from Statistics Conversion}
+To distinguish encodings from values, write $\tilde x=2^{-f_{\rm stat}}\bar x$ for converted $G,H,\lambda$, and use $\delta_x$ to bound $|\tilde x-x|$. Suppress node and candidate indices. Put $a=H_L+\lambda$, $b=H-H_L+\lambda$, and $Q=H+2\lambda$. Valid bounds are
+\begin{equation}
+\begin{aligned}
+\delta_Q&=\delta_H+2\delta_\lambda,&
+\delta_a&=\delta_{H_L}+\delta_\lambda,\\
+\delta_b&=\delta_H+\delta_{H_L}+\delta_\lambda.
+\end{aligned}
+\label{eq:supp-stat-deltas}
+\end{equation}
+Expanding the two products in $\Delta=QG_L-Ga$ and $V=ab$ gives
+\begin{equation}
+\begin{aligned}
+E_\Delta={}&|Q|\delta_{G_L}+|G_L|\delta_Q+\delta_Q\delta_{G_L}\\
+&+|G|\delta_a+|a|\delta_G+\delta_G\delta_a,\\
+E_V={}&|b|\delta_a+|a|\delta_b+\delta_a\delta_b.
+\end{aligned}
+\label{eq:supp-product-errors}
+\end{equation}
+Here $|\tilde\Delta-\Delta|\le E_\Delta$, $|\tilde V-V|\le E_V$,
+$\tilde\Delta=2^{-2f_{\rm stat}}\bar\Delta$, and $\tilde V=2^{-2f_{\rm stat}}\bar V$.
+Since $V\ge\lambda^2>0$ and the converted denominator is positive, any $0<v_{\min}\le V$ yields
+\begin{equation}
+\left|\frac{\Delta^2}{V}-\frac{\tilde\Delta^2}{\tilde V}\right|
+\le E_R=\frac{2|\tilde\Delta|E_\Delta+E_\Delta^2}{v_{\min}}
++\frac{\tilde\Delta^2E_V}{v_{\min}\tilde V}.
+\label{eq:supp-residual-perturbation}
+\end{equation}
+This follows by inserting $\tilde\Delta^2/V$ and bounding the two differences. In particular, $v_{\min}=\lambda^2$ is valid. For $R_k=\Delta_k^2/V_k$, combining this bound with Eq.~\eqref{eq:supp-ranking-bound} gives
+\begin{equation}
+R_{k^\star}\ge\alpha\max_kR_k-\alpha E_{\max}-E_{k^\star},
+\quad E_{\max}=\max_k E_{R,k}.
+\label{eq:supp-original-ranking}
+\end{equation}
+At unchanged Q16 statistics precision, the conversion error is zero. For a conversion to $f_{\rm stat}<16$, one conservative input bound is
+$(2^{16-f_{\rm stat}}-1)2^{-16}+2^{-f_{\rm stat}}$ when the truncation functionality permits one unit of output error. The public regularizer uses its actual encoding error. All plans are fixed from public bounds rather than secret node sizes.
+
+\subsection{Leaf-Value Error}
+Let exact normalized inputs satisfy $c\in[c_{\min},1)$, $c_{\min}=1/2$, and $|n|\le\rho c$. Suppose $|\hat c-c|\le\delta_c<c_{\min}$ and $|\hat n-n|\le\delta_n$. Then
+\begin{equation}
+\left|\frac{\hat n}{\hat c}-\frac{n}{c}\right|
+\le E_{\rm norm}=\frac{\delta_n+\rho\delta_c}{c_{\min}-\delta_c}.
+\label{eq:supp-normalization-bound}
+\end{equation}
+For a segment center $t$, direct expansion of the quadratic gives
+$\hat cP(\hat c)-1=((\hat c-t)/t)^3$.
+Endpoint guards imply $|\hat c-t|\le1/(4M)+\delta_c$. Set
+$\theta=(1/(4M)+\delta_c)/c_{\min}$.
+If each Q30 coefficient has error at most $2^{-30}$, the final Q16 leaf value obeys
+\begin{equation}
+\begin{aligned}
+E_{\rm leaf}\le{}&|\eta|E_{\rm norm}
++|\eta|(\rho+E_{\rm norm})\theta^3\\
+&+|\eta|(\rho+\delta_n)2^{-30}
+ \bigl(1+(1+\delta_c)+(1+\delta_c)^2\bigr)\\
+&+2^{-16}.
+\end{aligned}
+\label{eq:supp-leaf-bound}
+\end{equation}
+The four terms account for normalization, reciprocal approximation, coefficient quantization, and the exact final floor. No intermediate truncation is added inside the Q78 polynomial and Q117 product. The bound is relative to $-\eta G/(H+\lambda)$ for the supplied encoded statistics and learning rate.
+
+For $\rho=150$, $\eta=6554/65536$, $M=64$, $\delta_c=2\cdot2^{-24}$, and $\delta_n=2\cdot2^{-23}$, the four terms in Q16 output units are below $0.238$, $0.469$, $0.003$, and $1$, respectively. Their sum is below $1.710<2$.
+The same bounds give $|\hat n|<151$ and an absolute quantized-polynomial value below $2.01$. Since $|\eta|<0.101$, the Q117 product obeys $|Z|<31\cdot2^{117}<2^{122}$, so its signed 128-bit representation does not overflow. Its truncated value and the value before carry subtraction are far inside the signed 27-bit range, as required by Section~\ref{sec:supp-truncation}. Exact aggregation and routing preserve these local numerical guarantees through their interfaces; model-quality experiments assess the learned ensemble.

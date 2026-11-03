@@ -1,0 +1,23 @@
+% !TeX program = pdflatex
+\documentclass[10pt,journal,letterpaper]{IEEEtran}
+\usepackage{amsmath,amsfonts}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{xr}
+\externaldocument[main-]{main}
+\newtheorem{lemma}{Lemma}
+\renewcommand{\thelemma}{S\arabic{lemma}}
+\renewcommand{\theequation}{S\arabic{equation}}
+\renewcommand{\thetable}{S\Roman{table}}
+\newcommand{\mainref}[1]{\ref{main-#1}}
+\newcommand{\maineqref}[1]{\eqref{main-#1}}
+\title{Supplementary Material for\\LIFT: Fast Secure GBDT Training via Secret-Partition Reuse}
+\author{Juntao~Tan}
+\begin{document}
+\maketitle
+\noindent This supplement gives construction details and proofs for Sections~\mainref{sec:method} and~\mainref{sec:security-analysis} of the main manuscript. All notation and reference numbers follow the main manuscript; supplementary equations and lemmas have an S prefix.
+\input{sections/supplement_protocols}
+\input{sections/supplement_security}
+\input{sections/supplement_numerics}
+\input{sections/supplement_experiments}
+\end{document}

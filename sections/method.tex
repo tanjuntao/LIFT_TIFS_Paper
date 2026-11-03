@@ -204,15 +204,16 @@ The normalized $c$ and $n$ use Q24 and Q23, respectively; coefficients use Q30.
 The encoded polynomial has scale Q78.
 An exact signed lift of $n$ and one 128-bit Beaver product yield $\eta nP_k(c)$ at scale Q117, including the public Q16 learning rate.
 
-To return Q16, open $U=(Z+r)\bmod2^{128}$ with a fresh mask and compute the signed lift of
+To return Q16, open $U=(Z+r)\bmod2^{128}$ with a fresh mask. Put $U_{\rm lo}=U\bmod2^{101}$ and $r_{\rm lo}=r\bmod2^{101}$. A DCF on the existing public low part gives shares of the carry $c_{\rm carry}=\mathbf1[U_{\rm lo}<r_{\rm lo}]$. Compute the signed lift of
 \begin{equation}
 \left(\left\lfloor\frac{U}{2^{101}}\right\rfloor
--\left\lfloor\frac{r}{2^{101}}\right\rfloor\right)\bmod2^{27}.
+-\left\lfloor\frac{r}{2^{101}}\right\rfloor-c_{\rm carry}\right)\bmod2^{27}.
 \label{eq:lift-leaf-truncate}
 \end{equation}
-The floors use canonical unsigned representatives.
-A DCF gate for the same mask fuses this truncation with decoding to 64-bit arithmetic shares.
-The rounding contribution is at most one output unit.
+The floors use canonical unsigned representatives. This gives exactly $\lfloor Z/2^{101}\rfloor$ in the declared signed range.
+A second DCF and an independently shared constant decode the signed result to 64-bit arithmetic shares.
+The carry adds one local DCF evaluation per leaf and no further opening or round; its construction is detailed in Section~\ref{supp-sec:supp-truncation} of the supplementary material.
+The final floor contributes less than one output unit of numerical error.
 For $M=64$ and the Q16 encoding $\eta_{\mathrm{raw}}=6554$ of learning rate $0.1$, the declared normalization and truncation bounds give at most two Q16 output units of error relative to the encoded-input quotient.
 
 \noindent\textbf{Prediction update.}

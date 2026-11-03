@@ -1,6 +1,58 @@
 % !TeX root = ../main.tex
-
 \section{Security and Correctness}
 \label{sec:security-analysis}
 
-% TODO: Present security analysis followed by correctness analysis.
+\subsection{Security Analysis}
+\label{sec:lift-security}
+Let $\mathcal F_{\mathsf{LIFT}}$ denote the numerical training functionality specified in Sections~\ref{sec:problem-formulation} and~\ref{sec:method}. It uses the declared fixed-point conversions, Sigmoid approximation, residual log score, tolerance tournament, and polynomial leaf solver with exact final floor. It releases the selected owners, each owner's own split rules, and additive shares of the learning-rate-scaled leaf values. Intermediate statistics and training predictions remain shared.
+
+\begin{theorem}[Security of LIFT]
+\label{thm:lift-security}
+Assume secure vector FSS for the stated offset-function families, secure arithmetic and representation-conversion subprotocols, and secure preprocessed garbled circuits. With independent key-generation randomness, fresh masks for newly encoded wires, and the input-independent trusted dealer of Section~\ref{sec:threat-model}, $\Pi_{\mathsf{LIFT}}$ securely realizes $\mathcal F_{\mathsf{LIFT}}$ against one statically corrupted semi-honest party.
+\end{theorem}
+
+\noindent\emph{Proof sketch.}
+We express aggregation, residual scoring, and leaf computation as masked-wire gates using the FSS preprocessing transformation~\cite{boyle2021mixedmode}. Product-group FSS protects all correlated coordinates of each vector point function jointly. A single simulated encoding is retained for each reused bin, tree-level G/H wire, and path prefix. Secure arithmetic and GC simulators consume the resulting local shares and deliver the prescribed owner-targeted outputs.
+
+The leaf forward and reverse computations share one causal offset-function state. Its nine coordinates include the future leaf-mask correction, so the solver and subsequent masked leaf opening are simulated jointly with the retained routing basis. An independent additive splitting of the signed decoder's constant programs the prescribed final model share. The carry DCF makes the last truncation an exact floor, with no public rounding randomness. Induction over internal layers and boosting rounds completes the simulation. The full argument, including share-valued interfaces and output-share programming, is in Section~\ref{supp-sec:supp-security} of the supplementary material.
+
+\subsection{Correctness Analysis}
+\label{sec:lift-correctness}
+
+\noindent\textbf{Exact aggregation and routing.}
+The private-factor product reconstructs true node membership; XORing the disjoint right-child memberships gives the next path bit. Induction therefore maintains the path invariant. In Eq.~\eqref{eq:lift-query}, a point is hit exactly at the actual node and bin, and the weighted coordinates cancel the original G/H masks. Thus the histograms equal Eq.~\eqref{eq:histogram} over the ring.
+
+At the leaf layer, $b=\hat b+(1-2\hat b)r^b$ gives $m^R=mb$. Substitution into the forward statistics and retained correction yields
+\begin{equation}
+\Delta z_i=\sum_j\bigl((m_{j,i}-m^R_{j,i})v^L_j+m^R_{j,i}v^R_j\bigr).
+\label{eq:lift-route-correct}
+\end{equation}
+Exactly one leaf contributes. Aggregation and routing introduce no new fixed-point error, and the learning rate is included once in $v$.
+
+\noindent\textbf{Split-ranking error.}
+Suppose the downward log staircase has error
+$\varepsilon_q=\log_2(1+2^{-q})+\varepsilon_{\rm coef}$, with $\varepsilon_{\rm coef}\le2\cdot2^{-24}$.
+For the integer encodings in Section~\ref{sec:lift-split}, define
+$\bar R_k=2^{-2f_{\rm stat}}\bar\Delta_k^2/\bar V_k$,
+$h_{\rm tour}=\lceil\log_2K\rceil$, and $\tau=1024\cdot2^{-24}$.
+The selected candidate satisfies
+\begin{equation}
+\bar R_{k^\star}\ge\alpha\max_k\bar R_k,
+\qquad \alpha=2^{-(3\varepsilon_q+h_{\rm tour}\tau)}.
+\label{eq:lift-ranking-bound}
+\end{equation}
+After subtracting the common encoding offset, the decoded score error lies in $[-2\varepsilon_q,\varepsilon_q]$; the tournament loses at most $h_{\rm tour}\tau$.
+For $q=8,K=112$, $\alpha>0.988$ on the converted statistics.
+If $R_k=\Delta_k^2/V_k$ on the original statistics and $|R_k-\bar R_k|\le E_k$, then
+\begin{equation}
+R_{k^\star}\ge\alpha\max_kR_k-\alpha E_{\max}-E_{k^\star}.
+\label{eq:lift-converted-ranking-bound}
+\end{equation}
+The conversion term vanishes at unchanged statistics precision. The 32-bit score representation and GC comparison are exact for the declared score rule.
+
+\noindent\textbf{Leaf-value error.}
+For $c\in[1/2,1)$, $|n|\le\rho c$, and normalization errors $\delta_c,\delta_n$, quotient perturbation is at most
+$E_{\rm norm}=(\delta_n+\rho\delta_c)/(1/2-\delta_c)$.
+The reciprocal polynomial satisfies $cP(c)-1=((c-t_k)/t_k)^3$.
+With $\rho=150$, $M=64$, $\delta_c=2\cdot2^{-24}$, $\delta_n=2\cdot2^{-23}$, Q30 coefficients, and $\eta=6554/65536$, normalization, polynomial approximation, coefficient quantization, and final floor together contribute fewer than two Q16 output units relative to $-\eta G/(H+\lambda)$ on the supplied encoded inputs.
+Section~\ref{supp-sec:supp-numerics} of the supplementary material derives these bounds and the statistics-conversion envelope. They specify local numerical guarantees; model-quality experiments assess the resulting ensemble.

@@ -6,6 +6,8 @@
 
 ```text
 main.tex                         # 论文编译入口
+supplement.tex                   # 独立双栏补充材料入口（最多 5 页）
+latexmkrc                        # 自动生成正文和补充材料的互引辅助文件
 IEEEtran.cls                     # IEEE 排版类
 ref.bib                          # 统一的 BibTeX 文献库
 sections/
@@ -16,6 +18,10 @@ sections/
   problem_and_threat_model.tex   # III. Problem Formulation
   method.tex                     # IV. The LIFT Framework
   security_analysis.tex          # V. Security and Correctness
+  supplement_protocols.tex       # 补充协议构造
+  supplement_security.tex        # 完整安全证明
+  supplement_numerics.tex        # 正确性和数值误差推导
+  supplement_experiments.tex     # 附加实验（暂留空节）
   experiments.tex                # VI. Performance Evaluation
   related_work.tex               # VII. Related Work
   conclusion.tex                 # VIII. Conclusion
@@ -25,7 +31,7 @@ data/                           # 绘图数据与绘图代码
   README.md
 ```
 
-Preliminaries、Problem Formulation 和 Related Work 已写入英文初稿和文献引用；其余章节保留章节标题、交叉引用标签和写作提示，等待后续撰写。章节顺序遵循研究写作大纲，Introduction 的完整正文最后撰写。当前工作标题为 `LIFT: Fast Secure GBDT Training via Secret-Partition Reuse`，标题与作者信息统一在 `sections/frontmatter.tex` 中维护。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
+Preliminaries、Problem Formulation、The LIFT Framework、Security and Correctness 和 Related Work 已写入英文初稿。补充材料已包含构造、联合安全证明和数值推导；Additional Experiments 保留空节，随主实验章节补齐。Introduction、Performance Evaluation 和 Conclusion 等待后续撰写。章节顺序遵循研究写作大纲，Introduction 的完整正文最后撰写。当前工作标题为 `LIFT: Fast Secure GBDT Training via Secret-Partition Reuse`，标题与作者信息统一在 `sections/frontmatter.tex` 中维护。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
 
 ## 图片与绘图材料
 
@@ -53,3 +59,25 @@ pdflatex -interaction=nonstopmode -halt-on-error main.tex
 ```sh
 latexmk -pdf main.tex
 ```
+
+## 补充材料
+
+`main.tex` 和 `supplement.tex` 通过 `xr` 读取彼此的交叉引用。补充材料的公式与引理采用 S 前缀；文献编号沿用正文，不重复排印完整参考文献。`latexmkrc` 会在编译选定入口前自动准备两份文档的 `.aux` 和正文参考文献，支持本地与 Overleaf 的干净编译；无需上传生成的 `.aux` 文件。
+
+在项目根目录运行：
+
+```sh
+latexmk -pdf main.tex
+latexmk -pdf supplement.tex
+```
+
+Overleaf 的 Main document 选择 `main.tex` 或 `supplement.tex` 即可分别预览；同一配置会检查两份文档。手动逐轮编译时，也可以在完成前述正文编译流程后建立双向引用：
+
+```sh
+pdflatex -interaction=nonstopmode -halt-on-error supplement.tex
+pdflatex -interaction=nonstopmode -halt-on-error supplement.tex
+pdflatex -interaction=nonstopmode -halt-on-error main.tex
+pdflatex -interaction=nonstopmode -halt-on-error supplement.tex
+```
+
+正文预算为 13 页（含参考文献），补充材料为 5 页。当前论文协议的叶值最终截断采用精确 floor 和额外的低位进位 DCF；此前运行时间对应修改前的协议，正式实验需要先完成这一步的实现与验证并计入成本。详细状态和推导校验记录保存在研究归档中。
