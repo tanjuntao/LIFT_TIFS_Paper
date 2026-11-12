@@ -1,0 +1,17 @@
+parameter,value,seconds_per_tree,max_tx_mib_per_tree,timing_contract,source_result
+F,8,12.137072477,4.681694603,active_online,research/paper_experiments/runs/20261102_first_pass_v1/efficiency/S_bcf_N100000_F8_B8_D4_T5_v1/WAN-B/bcf/result.json
+F,16,13.098802887,5.173663902,active_online,research/paper_experiments/runs/20261102_first_pass_v1/efficiency/primary_v3_N100K_F16_B8_D4_T5_reuse_v2/WAN-B/bcf/result.json
+F,32,14.903743276,6.157604980,active_online,research/paper_experiments/runs/20261102_first_pass_v1/efficiency/S_bcf_N100000_F32_B8_D4_T5_v1/WAN-B/bcf/result.json
+F,64,18.635563654,7.971915436,active_online,research/paper_experiments/runs/20261102_first_pass_v1/efficiency/S_bcf_N100000_F64_B8_D4_T5_v1/WAN-B/bcf/result.json
+D_root0,3,9.965435323,4.570552635,active_online,research/paper_experiments/runs/20261102_first_pass_v1/efficiency/S_bcf_N100000_F16_B8_D3_T5_v1/WAN-B/bcf/result.json
+D_root0,4,13.098802887,5.173663902,active_online,research/paper_experiments/runs/20261102_first_pass_v1/efficiency/primary_v3_N100K_F16_B8_D4_T5_reuse_v2/WAN-B/bcf/result.json
+D_root0,5,21.951303525,6.367160034,ready_continuous_online_v1,research/paper_experiments/runs/20261110_bcf_ready_v1/cells/S_D5_WAN-B_a1/result.json
+D_root0,6,31.905721895,8.587633514,ready_continuous_online_v1,research/paper_experiments/runs/20261110_bcf_ready_v1/cells/S_D6_WAN-B_a1/result.json
+B,4,14.118625024,4.625483704,ready_continuous_online_v1,research/paper_experiments/runs/20261110_bcf_ready_v1/cells/S_B4_WAN-B_a3/result.json
+B,8,13.098802887,5.173663902,active_online,research/paper_experiments/runs/20261102_first_pass_v1/efficiency/primary_v3_N100K_F16_B8_D4_T5_reuse_v2/WAN-B/bcf/result.json
+B,16,19.207568678,6.251156616,ready_continuous_online_v1,research/paper_experiments/runs/20261110_bcf_ready_v1/cells/S_B16_WAN-B_a1/result.json
+B,32,25.186734941,8.233356476,ready_continuous_online_v1,research/paper_experiments/runs/20261110_bcf_ready_v1/cells/S_B32_WAN-B_a1/result.json
+T,5,13.098802887,5.173663902,active_online,research/paper_experiments/runs/20261102_first_pass_v1/efficiency/primary_v3_N100K_F16_B8_D4_T5_reuse_v2/WAN-B/bcf/result.json
+T,10,15.609201225,5.163145638,ready_continuous_online_v1,research/paper_experiments/runs/20261110_bcf_ready_v1/cells/S_T10_WAN-B_a1/result.json
+T,15,15.678315659,5.159618123,ready_continuous_online_v1,research/paper_experiments/runs/20261110_bcf_ready_v1/cells/S_T15_WAN-B_a1/result.json
+T,20,15.524506588,5.157854366,ready_continuous_online_v1,research/paper_experiments/runs/20261110_bcf_ready_v1/cells/S_T20_WAN-B_a1/result.json

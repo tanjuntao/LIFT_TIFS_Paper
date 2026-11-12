@@ -1,0 +1,25 @@
+replacement,phase,seconds_per_tree
+LIFT,derivatives,2.232960
+LIFT,aggregation,4.248892
+LIFT,scoring,2.922765
+LIFT,selection,1.483894
+LIFT,leaves,2.062834
+LIFT,other,0.147459
+Weighted aggregation,derivatives,2.017842
+Weighted aggregation,aggregation,20.930820
+Weighted aggregation,scoring,2.886422
+Weighted aggregation,selection,1.485086
+Weighted aggregation,leaves,4.792295
+Weighted aggregation,other,0.149940
+Split selection,derivatives,2.327481
+Split selection,aggregation,4.134941
+Split selection,scoring,11.737981
+Split selection,selection,7.368907
+Split selection,leaves,1.991945
+Split selection,other,0.148102
+Leaf protocol,derivatives,2.265457
+Leaf protocol,aggregation,4.310517
+Leaf protocol,scoring,2.886863
+Leaf protocol,selection,1.483543
+Leaf protocol,leaves,6.518119
+Leaf protocol,other,0.194261

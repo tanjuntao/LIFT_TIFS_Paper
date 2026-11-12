@@ -2,6 +2,8 @@
 \documentclass[10pt,journal,letterpaper]{IEEEtran}
 \usepackage{amsmath,amsfonts}
 \usepackage{array}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
 \usepackage{cite}
 \usepackage{xr}
 \externaldocument[main-]{main}
@@ -9,13 +11,14 @@
 \renewcommand{\thelemma}{S\arabic{lemma}}
 \renewcommand{\theequation}{S\arabic{equation}}
 \renewcommand{\thetable}{S\Roman{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
 \newcommand{\mainref}[1]{\ref{main-#1}}
 \newcommand{\maineqref}[1]{\eqref{main-#1}}
 \title{Supplementary Material for\\LIFT: Low-Interaction FSS-Based Training of GBDTs via Secret-Partition Reuse}
 \author{Juntao~Tan}
 \begin{document}
 \maketitle
-\noindent This supplement gives construction details and proofs for Sections~\mainref{sec:method} and~\mainref{sec:security-analysis} of the main manuscript. All notation and reference numbers follow the main manuscript; supplementary equations and lemmas have an S prefix.
+\noindent This supplement gives construction details and proofs for Sections~\mainref{sec:method} and~\mainref{sec:security-analysis} and additional results for Section~\mainref{sec:experiments} of the main manuscript. All notation and reference numbers follow the main manuscript; supplementary equations and lemmas have an S prefix.
 \input{sections/supplement_protocols}
 \input{sections/supplement_security}
 \input{sections/supplement_numerics}

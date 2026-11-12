@@ -21,7 +21,7 @@ sections/
   supplement_protocols.tex       # 补充协议构造
   supplement_security.tex        # 完整安全证明
   supplement_numerics.tex        # 正确性和数值误差推导
-  supplement_experiments.tex     # 附加实验（暂留空节）
+  supplement_experiments.tex     # 附加实验
   experiments.tex                # VI. Performance Evaluation
   related_work.tex               # VII. Related Work
   conclusion.tex                 # VIII. Conclusion
@@ -31,7 +31,7 @@ data/                           # 绘图数据与绘图代码
   README.md
 ```
 
-Preliminaries、Problem Formulation、The LIFT Framework、Security and Correctness 和 Related Work 已写入英文初稿。补充材料已包含构造、联合安全证明和数值推导；Additional Experiments 保留空节，随主实验章节补齐。Introduction、Performance Evaluation 和 Conclusion 等待后续撰写。章节顺序遵循研究写作大纲，Introduction 的完整正文最后撰写。当前工作标题为 `LIFT: Low-Interaction FSS-Based Training of GBDTs via Secret-Partition Reuse`，标题与作者信息统一在 `sections/frontmatter.tex` 中维护。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
+Preliminaries、Problem Formulation、The LIFT Framework、Security and Correctness 和 Related Work 已写入英文初稿。Performance Evaluation 和 Additional Experiments 已按大纲展开，绘图数据和复现命令见 data/README.md。补充材料还包含构造、联合安全证明和数值推导。Introduction 和 Conclusion 等待后续撰写。章节顺序遵循研究写作大纲，Introduction 的完整正文最后撰写。当前工作标题为 `LIFT: Low-Interaction FSS-Based Training of GBDTs via Secret-Partition Reuse`，标题与作者信息统一在 `sections/frontmatter.tex` 中维护。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
 
 ## 图片与绘图材料
 

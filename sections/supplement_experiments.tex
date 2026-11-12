@@ -1,4 +1,140 @@
 % !TeX root = ../supplement.tex
 \section{Additional Experiments}
 \label{sec:supp-experiments}
-% Intentionally empty until the main evaluation is prepared.
+
+\noindent\textbf{Model quality.}
+Table~\ref{tab:supp-quality} gives all three test metrics on the seed-2026 stratified split. Accuracy and binary F1 use a threshold of zero on the prediction margin, with ties assigned to the negative class. ROC-AUC uses unthresholded margins. The train/test counts are 546/137 for breast-cancer, 8,844/2,211 for phishing, 26,049/6,512 for a9a, 47,628/11,907 for cod-rna, 196,045/49,012 for skin\_nonskin, and 464,810/116,202 for covtype.binary.
+
+\begin{table*}[!t]
+\caption{Accuracy / F1 / ROC-AUC on the test set (all on a 0--100 scale).}
+\label{tab:supp-quality}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{lcccccc}
+\hline
+Method & breast-cancer & phishing & a9a & cod-rna & skin\_nonskin & covtype.binary \\
+\hline
+XGBoost & 94.89/92.78/97.82 & 93.26/94.05/98.11 & 81.97/48.24/88.04 & 88.22/81.05/94.68 & 98.77/99.22/99.49 & 75.37/75.83/82.51 \\
+Q16 plaintext & 94.16/91.67/99.20 & 93.22/94.01/97.97 & 81.63/50.00/87.45 & 86.84/78.00/93.50 & 98.32/98.94/99.52 &  \\
+SiGBDT & 95.62/93.75/98.64 & 93.31/94.09/98.10 & 82.19/49.52/88.12 & 88.38/81.26/94.66 & 98.74/99.20/99.49 & 75.37/75.85/82.69 \\
+Guard-GBDT & 94.89/92.47/99.46 & 91.90/92.89/96.68 & 78.22/38.40/82.52 & 87.65/80.05/92.87 & 93.83/96.19/98.82 & 68.26/65.94/75.63 \\
+Gibbon & 94.16/91.67/99.38 & 93.62/94.39/97.99 & 81.45/50.69/87.39 & 87.75/79.85/92.90 & 97.24/98.26/99.31 &  \\
+LIFT & 95.62/93.75/99.38 & 93.26/94.06/98.25 & 81.96/46.03/88.26 & 88.70/81.79/95.24 & 99.01/99.37/99.50 & 74.46/75.67/82.72 \\
+\hline
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{plaintext_learning_curves.pdf}
+\caption{Internal-validation learning curves for the Q16 plaintext reference. The three checkpoints for each dataset come from a single 50-tree run on an 80/20 split of the outer training partition, with \(D=5\) and \(B=8\).}
+\label{fig:supp-learning}
+\end{figure*}
+
+The five measured Q16 validation curves in Fig.~\ref{fig:supp-learning} use the same inner split throughout training. From 10 to 50 trees, the largest AUC gains occur on cod-rna and a9a, at 2.90 and 2.57 percentage points, respectively. The fixed ten-tree comparison in Section~\mainref{sec:experiments} uses the outer test partition.
+
+\noindent\textbf{Isolated protocols.}
+Table~\ref{tab:supp-layer} varies the number of nodes in one layer on a two-party in-memory link with 100K samples. The histogram test includes parent-minus-left reconstruction. After the root call initializes the masks, LIFT reads the established partition and tree-level gradient and Hessian wires. All measured histograms match the exact bucket sums. The scoring test holds selection fixed and uses 112 candidates per node. The selection test holds the scoring inputs, tie rule, and owner-directed output fixed. The packed FSS tournament, standalone circuit, and fused circuit use 14, 6, and 5 collective calls per party, respectively, including an emulated final scoring message.
+
+\begin{table*}[!t]
+\caption{Layer microbenchmarks by number of nodes. Each entry is milliseconds / KiB sent by the larger sender per call.}
+\label{tab:supp-layer}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{7pt}
+\begin{tabular}{llrrrr}
+\hline
+Operation & Implementation & 1 node & 2 nodes & 4 nodes & 8 nodes \\
+\hline
+Histogram & Batched FSS & 293.77 / 2348.98 & 245.53 / 1567.73 & 488.34 / 3130.76 & 1818.60 / 6256.81 \\
+ & LIFT & 35.87 / 1855.72 & 17.86 / 0 & 31.11 / 0 & 61.93 / 0 \\
+Scoring & Newton reciprocal & 8.78 / 47.38 & 14.76 / 94.69 & 28.70 / 189.29 & 57.33 / 378.51 \\
+ & LIFT residual-log & 21.87 / 6.63 & 37.87 / 12.99 & 72.85 / 25.71 & 146.65 / 51.15 \\
+Selection & Packed FSS tournament & 0.98 / 3.01 & 1.64 / 4.76 & 2.39 / 8.26 & 3.44 / 15.26 \\
+ & Standalone circuit & 0.50 / 57.32 & 1.03 / 114.21 & 1.86 / 227.99 & 3.77 / 455.56 \\
+ & LIFT fused circuit & 0.49 / 57.24 & 0.96 / 114.14 & 2.14 / 227.92 & 3.60 / 455.48 \\
+\hline
+\end{tabular}
+\end{table*}
+
+The forward leaf test starts with the parent state and final split shares and returns gradient and Hessian sums for 16 leaves. The prediction update starts with the retained routing state and shared leaf weights, and returns one increment per sample. Both match their reference outputs. In the isolated solver test, we measure the deviation from the exact encoded-input quotient on 16 leaf inputs. The polynomial solver has maximum and mean absolute errors of 0.64 and 0.32 Q16 units, versus 780.39 and 172.59 for the normalized reciprocal. Table~\ref{tab:supp-leaf} gives the associated time and send volume.
+
+\begin{table}[!t]
+\caption{Leaf-layer microbenchmarks. Each pair gives the reference and LIFT, respectively.}
+\label{tab:supp-leaf}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrr}
+\hline
+Operation & Time (ms) & TX (KiB) \\
+\hline
+Terminal statistics & \(164.99 / 27.78\) & \(12551.38 / 97.92\) \\
+Leaf-weight solver & \(0.66 / 322.89\) & \(5.76 / 1.95\) \\
+Prediction update & \(31.17 / 0.62\) & \(196.74 / 0.32\) \\
+\hline
+\end{tabular}
+\end{table}
+
+\noindent\textbf{Parameter and precision details.}
+Table~\ref{tab:supp-params} gives the send volumes for the WAN-B parameter sweeps. The synthetic sweep at 250K, 500K, and 1M rows uses 14, 13, and 12 fractional bits for the split statistics, respectively. The a9a, skin\_nonskin, and covtype.binary workloads use 16, 14, and 13 bits, respectively. The fractional precision follows from public workload bounds. The histogram and leaf paths retain Q16.
+
+\begin{table}[!t]
+\caption{Send volume in the WAN-B parameter sweeps (MiB/tree). Each pair gives the parameter value and send volume.}
+\label{tab:supp-params}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{lcccc}
+\hline
+\(F\) & \(8/4.68\) & \(16/5.17\) & \(32/6.16\) & \(64/7.97\) \\
+\(D\) & \(3/4.57\) & \(4/5.17\) & \(5/6.37\) & \(6/8.59\) \\
+\(B\) & \(4/4.63\) & \(8/5.17\) & \(16/6.25\) & \(32/8.23\) \\
+\(T\) & \(5/5.17\) & \(10/5.16\) & \(15/5.16\) & \(20/5.16\) \\
+\hline
+\end{tabular}
+\end{table}
+
+\noindent\textbf{Preparation and memory.}
+Table~\ref{tab:supp-preparation} records preparation with existing material for the large synthetic sweep and real workloads. The compact aggregation and leaf material occupies 9.74, 19.47, and 38.92 GiB per party for the three synthetic sizes. These sizes cover the two protocols' files. The preparation measurements also account for restoring auxiliary material. At \(N=100{,}000\) on WAN-B, increasing \(T\) from 10 to 20 raises peak memory from 49.82 to 99.66 GiB.
+
+\begin{table}[!t]
+\caption{Preparation with reusable material. Time is seconds per five-tree forest, and RSS is the largest peak over parties and WAN settings.}
+\label{tab:supp-preparation}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.8pt}
+\begin{tabular}{lrrr}
+\hline
+Workload & WAN-A & WAN-B & RSS (GiB) \\
+\hline
+Synthetic, \(N=250\)K & 335.54 & 341.61 & 61.30 \\
+Synthetic, \(N=500\)K & 659.99 & 666.40 & 121.99 \\
+Synthetic, \(N=1\)M & 1310.67 & 1318.86 & 243.36 \\
+a9a & 165.89 & 173.12 & 24.23 \\
+skin\_nonskin & 113.16 & 122.05 & 22.93 \\
+covtype.binary & 1737.89 & 1696.29 & 287.19 \\
+\hline
+\end{tabular}
+\end{table}
+
+On the default workload, the two parties consume a total of 81.75 CPU core-seconds for LIFT on WAN-B, compared with 9,311.91 for SiGBDT, 9,372.20 for Guard-GBDT, and 169.22 for Gibbon. These are cumulative process CPU counters for the five-tree run. Table~\ref{tab:supp-memory} gives the corresponding default-workload memory peaks and reserves separate columns for fresh material measurements.
+
+\begin{table}[!t]
+\caption{Default-workload peak RSS and fresh material costs. RSS is the maximum over parties and WAN settings.}
+\label{tab:supp-memory}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{lrrrr}
+\hline
+Method & RSS (GiB) & KeyGen (s) & Size (GiB) & Load (s) \\
+\hline
+SiGBDT & 14.69 & & & \\
+Guard-GBDT & 16.86 & & & \\
+Gibbon & 5.36 & & & \\
+LIFT & 4.65 & & & \\
+\hline
+\end{tabular}
+\end{table}
