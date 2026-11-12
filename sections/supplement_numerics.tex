@@ -5,11 +5,11 @@
 \subsection{Exact Aggregation and Prediction Updates}
 \begin{lemma}[Partition and routing correctness]
 \label{lem:supp-routing}
-Given valid input encodings and the specified full binary tree, $\Pi_{\mathsf{Agg}}$ computes the exact ring histograms, and $\Pi_{\mathsf{Leaf}}$ delivers exact leaf statistics and the selected supplied leaf value to each sample. These operations add no fixed-point error.
+On valid full-tree encodings, $\Pi_{\mathsf{Agg}}$ returns exact ring histograms, and $\Pi_{\mathsf{Leaf}}$ returns exact leaf statistics and routes each supplied leaf value to its samples, without fixed-point error.
 \end{lemma}
 
 \noindent\emph{Proof.}
-Equation~\eqref{eq:supp-private-product} reconstructs the conjunction of the parties' private factors. The factors encode exactly the ancestor conditions owned by each party. Disjoint parent memberships make their right-child XOR the next branch bit, establishing the path invariant by induction on depth. In Eq.~\maineqref{eq:lift-query}, equality with the point is equivalent to the actual node and bin. The reconstructed histogram contribution is therefore $(\hat g-r_g)mM=gmM$, and likewise for $h$. Parent-minus-left gives the exact right histogram.
+Equation~\eqref{eq:supp-private-product} reconstructs membership from both parties' ancestor conditions. Disjoint right-child memberships XOR to the next branch bit, proving the path invariant by induction. In Eq.~\maineqref{eq:lift-query}, equality with the point is equivalent to the actual node and bin. The reconstructed histogram contribution is therefore $(\hat g-r_g)mM=gmM$, and likewise for $h$. Parent-minus-left gives the exact right histogram.
 
 At the final internal layer, $b=\hat b+(1-2\hat b)r^b$ implies $m^R=mb$. The right-gradient correction reconstructs
 $\hat gm^R-\hat br_gm-(1-2\hat b)r_gr^bm=gm^R$.
@@ -23,15 +23,28 @@ Substituting $\hat v=v+r_v$ into Eq.~\maineqref{eq:lift-backfill} cancels this c
 Exactly one leaf is selected. Selector bits are unscaled, and $v$ already includes the learning rate.\hfill$\square$
 
 \subsection{Log Approximation and Split Selection}
+\label{sec:supp-score-profile}
+\noindent\textbf{Public score profile.}
+The profile uses $f_{\rm log}=24$, $q=8$, and integer tolerance $\tau_{\rm raw}=1024$, with $\tau=2^{-f_{\rm log}}\tau_{\rm raw}$. Statistics use a common public precision $f_{\rm stat}$ with $\bar\lambda>0$ and positive regularized child denominators. Let $U_G$ bound $|\bar G_L|+|\bar G_R|$ and $U_H$ bound $\bar H$, including conversion margins. Since $\bar\Delta=\bar b\bar G_L-\bar a\bar G_R$ and $\bar a+\bar b=\bar H+2\bar\lambda$,
+\begin{equation}
+|\bar\Delta|\le U_G(U_H+2\bar\lambda),\qquad
+\bar V\le (U_H+2\bar\lambda)^2/4.
+\label{eq:supp-public-score-range}
+\end{equation}
+Requiring both bounds below $2^{62}$ certifies the range. Per-sample G/H bounds and public $N$ determine $U_G,U_H$ uniformly across nodes.
+
+For a nonzero signed input $|x|<2^{62}$, put $e=\lfloor\log_2|x|\rfloor$ and $A(x)=\operatorname{sgn}(x)2^{61-e}$. Then $xA(x)\in[2^{61},2^{62})$. The mantissa table evaluates this normalization for $\bar\Delta$ and $\bar V$. Nonzero residual scores lie in $(-62,124)2^{24}$. Zero residuals receive the sentinel $-2^{31}$. All scores fit signed 32-bit integers; the circuit sign-extends to 33 bits and selects the right candidate exactly when $s_R>s_L+1024$.
+
+\noindent\textbf{Approximation and selection.}
 Write a positive integer as $x=2^ey$, $y\in[1,2)$, and round $y$ down to the grid of spacing $2^{-q}$. If each public log coefficient is rounded down with error at most $\varepsilon_{\rm coef}$, then
 \begin{equation}
-0\le\log_2x-2^{-24}\mathcal L_q(x)\le\varepsilon_q,
+0\le\log_2x-2^{-f_{\rm log}}\mathcal L_q(x)\le\varepsilon_q,
 \quad \varepsilon_q=\log_2(1+2^{-q})+\varepsilon_{\rm coef}.
 \label{eq:supp-log-error}
 \end{equation}
-The dyadic exponent selects a normalization scale; the mantissa grid selects the log coefficient. The two stages require $O(\ell+2^q)$ threshold queries in total.
+The exponent and mantissa stages use $O(\ell+2^q)$ threshold queries in total.
 
-The public coefficients admit a rational certificate. For $z=(y-1)/(y+1)\in[0,1/3]$,
+For a rational coefficient certificate, set $z=(y-1)/(y+1)\in[0,1/3]$:
 \begin{equation}
 \ln y=2\sum_{a=0}^{23}\frac{z^{2a+1}}{2a+1}+E,
 \quad 0\le E\le\frac{2z^{49}}{49(1-z^2)}.
@@ -39,23 +52,21 @@ The public coefficients admit a rational certificate. For $z=(y-1)/(y+1)\in[0,1/
 \end{equation}
 Rational bounds on this expression and on $\ln2$ give certified lower Q24 coefficients. At $q=8$, the resulting coefficient error is at most $2\cdot2^{-24}$ on all grid points.
 
-For each candidate, use the integer residual and denominator encodings from the main manuscript to define
-$\bar R_k=2^{-2f_{\rm stat}}\bar\Delta_k^2/\bar V_k$.
-Subtract the common offset $2f_{\rm stat}$ from the decoded nonzero score and call the result $\sigma_k$. Equation~\eqref{eq:supp-log-error} implies
+Let $\bar R_k=2^{-2f_{\rm stat}}\bar\Delta_k^2/\bar V_k$ and $\sigma_k=2^{-f_{\rm log}}s_k-2f_{\rm stat}$ for nonzero residuals. Equation~\eqref{eq:supp-log-error} gives
 \begin{equation}
 -2\varepsilon_q\le\sigma_k-\log_2\bar R_k\le\varepsilon_q.
 \label{eq:supp-score-error}
 \end{equation}
-At a tournament comparison, keeping the left unless the right exceeds it by $\tau=1024\cdot2^{-24}$ loses at most $\tau$ relative to the larger input score. For $h_{\rm tour}=\lceil\log_2K\rceil$, induction on the tournament gives
+Each tolerance comparison loses at most $\tau$ relative to the larger decoded input score. For $h_{\rm tour}=\lceil\log_2K\rceil$, induction on the tournament gives
 \begin{equation}
 \bar R_{k^\star}\ge\alpha\max_k\bar R_k,
 \qquad \alpha=2^{-(3\varepsilon_q+h_{\rm tour}\tau)}.
 \label{eq:supp-ranking-bound}
 \end{equation}
-The log error enters once at each endpoint, totaling $3\varepsilon_q$; only the tolerance accumulates with tournament height. A zero residual has the sentinel score, separated from every nonzero score by more than the tolerance. If all residuals vanish, the bound holds as $0\ge0$. For $q=8,K=112$, $\alpha>0.988$. Ring32 encoding and 33-bit signed tolerance comparisons preserve this declared score rule exactly.
+The endpoint log errors sum to $3\varepsilon_q$; the tolerance accumulates over tournament height. The sentinel gap exceeds $\tau$ after decoding. All-zero residuals give $0\ge0$. At $K=112$, this profile gives $\alpha>0.988$.
 
 \subsection{Error from Statistics Conversion}
-To distinguish encodings from values, write $\tilde x=2^{-f_{\rm stat}}\bar x$ for converted $G,H,\lambda$, and use $\delta_x$ to bound $|\tilde x-x|$. Suppress node and candidate indices. Put $a=H_L+\lambda$, $b=H-H_L+\lambda$, and $Q=H+2\lambda$. Valid bounds are
+Write $\tilde x=2^{-f_{\rm stat}}\bar x$ for converted $G,H,\lambda$, with $|\tilde x-x|\le\delta_x$. For $a=H_L+\lambda$, $b=H-H_L+\lambda$, and $Q=H+2\lambda$,
 \begin{equation}
 \begin{aligned}
 \delta_Q&=\delta_H+2\delta_\lambda,&
@@ -82,19 +93,20 @@ Since $V\ge\lambda^2>0$ and the converted denominator is positive, any $0<v_{\mi
 +\frac{\tilde\Delta^2E_V}{v_{\min}\tilde V}.
 \label{eq:supp-residual-perturbation}
 \end{equation}
-This follows by inserting $\tilde\Delta^2/V$ and bounding the two differences. In particular, $v_{\min}=\lambda^2$ is valid. For $R_k=\Delta_k^2/V_k$, combining this bound with Eq.~\eqref{eq:supp-ranking-bound} gives
+Insert $\tilde\Delta^2/V$ to bound the two differences; $v_{\min}=\lambda^2$ is valid. For $R_k=\Delta_k^2/V_k$, Eq.~\eqref{eq:supp-ranking-bound} then gives
 \begin{equation}
 R_{k^\star}\ge\alpha\max_kR_k-\alpha E_{\max}-E_{k^\star},
 \quad E_{\max}=\max_k E_{R,k}.
 \label{eq:supp-original-ranking}
 \end{equation}
 At unchanged statistics precision, the conversion error is zero. For a conversion to $f_{\rm stat}<16$, one conservative input bound is
-$(2^{16-f_{\rm stat}}-1)2^{-16}+2^{-f_{\rm stat}}$ when the truncation functionality permits one unit of output error. The public regularizer uses its actual encoding error. All plans are fixed from public sample bounds and precision parameters.
+$(2^{16-f_{\rm stat}}-1)2^{-16}+2^{-f_{\rm stat}}$ when the truncation functionality permits one unit of output error. The public regularizer uses its actual encoding error.
 
 \subsection{Leaf-Value Error}
+\label{sec:supp-leaf-profile}
 \noindent\textbf{Public logistic profile.}
 Let $S=2^{16}$ and $z_{\rm raw}$ be a signed Q16 prediction. The six lower probability levels are $439$, $1001$, $2257$, $4971$, $10412$, and $19854$. The center is $S/2$; the upper levels complement and reverse the lower ones. Its positive integer thresholds are
-$s_a=\lceil(5+10a)S/12\rceil$, $a=0,\ldots,5$; the negative thresholds are $1-s_a$. In increasing threshold order, the number of thresholds at most $z_{\rm raw}$ selects one of the thirteen levels, including the two constant tails. This specifies the endpoint and tie rules.
+$s_a=\lceil(5+10a)S/12\rceil$, $a=0,\ldots,5$; the negative thresholds are $1-s_a$. In increasing threshold order, the number of thresholds at most $z_{\rm raw}$ selects one of the thirteen levels, including the two constant tails.
 
 For any selected probability integer $p$, the gradient is $p-yS$. Allowing two raw units for Hessian rounding gives
 \[
@@ -104,7 +116,7 @@ p-\lceil p^2/S\rceil-2\le h_{\rm raw}
 The table yields $|g_{\rm raw}|\le65097$ and $434\le h_{\rm raw}\le16386$, hence $|g_i|\le150h_i$. Summing over a node preserves $|G|\le150H$, including an empty node.
 
 \noindent\textbf{Normalization.}
-For $A=H_{\rm raw}+66$, let $k=\lfloor\log_2A\rfloor$. The factor $\beta=2^{15-k}$ gives $c=(H+\lambda)\beta\in[1/2,1)$ and $n=-G\beta$, with $|n|\le150c$. At $N\le10^6$, $6\le k\le33$, so its Q20 encoding $2^{35-k}$ is exact. The integer products $A2^8\beta_{\rm raw}$ and $-G_{\rm raw}2^7\beta_{\rm raw}$ have magnitudes below $2^{44}$ and $150\cdot2^{43}$, respectively. Dropping 20 bits gives Q24 $c$ and Q23 $n$. With a one-unit deviation from floor in each secure truncation, the absolute errors are bounded by $\delta_c=2\cdot2^{-24}$ and $\delta_n=2\cdot2^{-23}$.
+With $\lambda_{\rm raw}=66$, put $A=H_{\rm raw}+\lambda_{\rm raw}$ and $k=\lfloor\log_2A\rfloor$. The factor $\beta=2^{15-k}$ gives $c=(H+\lambda)\beta\in[1/2,1)$ and $n=-G\beta$, with $|n|\le150c$. At $N\le10^6$, $6\le k\le33$, so its Q20 encoding $2^{35-k}$ is exact. The integer products $A2^8\beta_{\rm raw}$ and $-G_{\rm raw}2^7\beta_{\rm raw}$ have magnitudes below $2^{44}$ and $150\cdot2^{43}$, respectively. Dropping 20 bits gives Q24 $c$ and Q23 $n$. With a one-unit deviation from floor in each secure truncation, the absolute errors are bounded by $\delta_c=2\cdot2^{-24}$ and $\delta_n=2\cdot2^{-23}$.
 
 \noindent\textbf{Error propagation.}
 Let exact normalized inputs satisfy $c\in[c_{\min},1)$, $c_{\min}=1/2$, and $|n|\le\rho c$. Let $\tilde c,\tilde n$ denote the rounded normalized values. Suppose $|\tilde c-c|\le\delta_c<c_{\min}$ and $|\tilde n-n|\le\delta_n$. Then
@@ -128,7 +140,7 @@ E_{\rm leaf}\le{}&|\eta|E_{\rm norm}
 \end{aligned}
 \label{eq:supp-leaf-bound}
 \end{equation}
-The four terms account for normalization, reciprocal approximation, coefficient quantization, and the exact final floor. The Q78 polynomial and Q117 product retain their full integer precision. The bound is relative to $-\eta G/(H+\lambda)$ for the supplied encoded statistics and learning rate.
+The four terms account for normalization, reciprocal approximation, coefficient quantization, and the exact final floor. Section~\ref{sec:supp-truncation} gives the full-precision Q78 polynomial and Q117 product. The bound is relative to $-\eta G/(H+\lambda)$ on the supplied encoded inputs.
 
 For $\rho=150$, $\eta=6554/65536$, $M=64$, $\delta_c=2\cdot2^{-24}$, and $\delta_n=2\cdot2^{-23}$, the four terms in Q16 output units are below $0.238$, $0.469$, $0.003$, and $1$, respectively. Their sum is below $1.710<2$.
 The same bounds give $|\tilde n|<151$ and an absolute quantized-polynomial value below $2.01$. Since $|\eta|<0.101$, the Q117 product obeys $|Z|<31\cdot2^{117}<2^{122}$, so its signed 128-bit representation does not overflow. Its truncated value and the value before carry subtraction are far inside the signed 27-bit range, as required by Section~\ref{sec:supp-truncation}. Exact aggregation and routing preserve the supplied statistics and leaf values at their interfaces.

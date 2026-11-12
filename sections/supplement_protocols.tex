@@ -3,7 +3,7 @@
 \label{sec:supp-protocols}
 
 \subsection{Private Factors and Masked Quadratic Gates}
-For a private bit $u_p$ at $P_p$, let $d_p=u_p\oplus r_p$, and let $[r_0r_1]_{\mathsf B,p}$ be the dealer's Boolean shares of the mask product. The output shares are
+For private bits $u_p$ at $P_p$, open $d_p=u_p\oplus r_p$. Dealer shares of $r_0r_1$ give
 \begin{equation}
 \begin{aligned}
 {[u_0u_1]}_{\mathsf B,0}&=[r_0r_1]_{\mathsf B,0}\oplus d_1r_0\oplus d_0d_1,\\
@@ -11,7 +11,7 @@ For a private bit $u_p$ at $P_p$, let $d_p=u_p\oplus r_p$, and let $[r_0r_1]_{\m
 \end{aligned}
 \label{eq:supp-private-product}
 \end{equation}
-Their XOR is $(d_0\oplus r_0)(d_1\oplus r_1)$. At a given depth, the right-child memberships of distinct parents are disjoint. Their XOR is therefore the next path bit. The public tree shape stays fixed.
+Their XOR is $(d_0\oplus r_0)(d_1\oplus r_1)$. XORing disjoint right-child memberships gives the next path bit.
 
 For the score gate, write $\hat x=x+r_x$, and set
 $\kappa_\Delta=r_Qr_{G_L}-r_Gr_a+r_\Delta$ and
@@ -27,7 +27,7 @@ Suppressing the statistics-encoding bars, the following expressions reconstruct 
 \end{aligned}
 \label{eq:supp-quadratic-gates}
 \end{equation}
-Every secret term on the right is pre-shared; its coefficient is public online. Parent masks may be reused within this fixed batch, while output masks and independently generated FSS keys are fresh. The expansions compute $\Delta=QG_L-Ga$ and $V=a(Q-a)$ directly from their shared inputs.
+Secret terms are pre-shared with public online coefficients. Parent masks serve the whole batch; output masks and key-generation randomness are fresh. Reconstruction gives $\Delta=QG_L-Ga$ and $V=a(Q-a)$.
 
 \subsection{The Leaf Routing Basis}
 For a final internal parent, put $m=\mathbf1[q_i=j]$ and $d_j=r^R_{v,j}-r^L_{v,j}$. The vector point function has the nine payload coordinates
@@ -37,13 +37,17 @@ For a final internal parent, put $m=\mathbf1[q_i=j]$ and $d_j=r^R_{v,j}-r^L_{v,j
 \end{equation}
 Its point is the existing parent-path mask. Each possible parent and feature owner has its own coordinate block; this public layout lets preprocessing precede split selection. With $\omega=1-2\hat b$, evaluation gives
 $m^R=\hat bm+\omega r^bm=mb$.
-The last three coordinates give
-$r_v^Lm+d_jm^R$, the mask of the sample's selected leaf value.
-Evaluating all coordinates once thus supplies both the statistics correction and the later prediction correction. The retained state consists of shares of $m,m^R$, and the per-sample summed mask correction.
+The last three coordinates yield $r_v^Lm+d_jm^R$, the selected leaf-value mask. One evaluation supplies both statistics and prediction corrections; the retained state comprises shares of $m,m^R$ and the per-sample summed correction.
 
-\subsection{Exact Truncation and Signed Decoding}
+\subsection{Leaf Arithmetic, Exact Truncation, and Signed Decoding}
 \label{sec:supp-truncation}
-Let $Z$ be the signed Q117 leaf product, represented in $\mathbb Z_{2^{128}}$. For a uniform mask $r$, open $U=(Z+r)\bmod2^{128}$ once. Put $h=101$, $P=2^{27}$, and write $U=2^hU_{\rm hi}+U_{\rm lo}$ and $r=2^hr_{\rm hi}+r_{\rm lo}$ using unsigned representatives. A DCF with threshold $r_{\rm lo}$ and unit payload gives shares of
+The normalized denominator $c$ and numerator $n$ use Q24 and Q23, respectively, and reciprocal coefficients use Q30. For Q24 input integer $C$ and Q30 coefficient integers $a_0,a_1,a_2$, the integer polynomial
+\[
+\mathsf P(C)=a_0 2^{48}+a_1 C2^{24}+a_2C^2
+\]
+has scale Q78. Weighted DCFs evaluate it on masked $C$ in $\mathbb Z_{2^{128}}$. An exact signed lift of the Q23 numerator and one Beaver product, followed by multiplication by $\eta_{\rm raw}=6554$, produce a signed Q117 integer $Z$: $78+23+16=117$. Returning Q16 discards $117-16=101$ bits and retains $128-101=27$ bits before signed decoding. Section~\ref{sec:supp-leaf-profile} bounds all intermediate values.
+
+For a uniform mask $r$, open $U=(Z+r)\bmod2^{128}$ once. Put $h=101$, $P=2^{27}$, and write $U=2^hU_{\rm hi}+U_{\rm lo}$ and $r=2^hr_{\rm hi}+r_{\rm lo}$ using unsigned representatives. A DCF with threshold $r_{\rm lo}$ and unit payload gives shares of
 \begin{equation}
 \begin{aligned}
 c_{\rm carry}&=\mathbf1[U_{\rm lo}<r_{\rm lo}],\\

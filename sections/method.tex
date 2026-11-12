@@ -53,6 +53,7 @@ The parties maintain the opened value $\hat\rho_{i,d}=\rho_{i,d}\oplus r_{q,i}^{
 \noindent\textbf{Node splitting.}
 The feature owner applies each selected split locally.
 As in owner-local node representations~\cite{lu2023squirrel}, party $P_p$ stores a private factor $a^{(p)}_{j,i}$, the conjunction of the ancestor conditions it owns.
+These factors let each owner update its conditions locally; their joint membership supplies the next masked path bit used to address the histogram keys.
 The root factors are $1$, and $a^{(0)}_{j,i}a^{(1)}_{j,i}=m_{j,i}$.
 For a split owned by $P_p$, that party multiplies its factor by $c_{j,i}$ for the left child and $1-c_{j,i}$ for the right child; the other party copies its factor to both children.
 For each parent, a preprocessed private-bit multiplication produces Boolean shares of right-child membership from these factors.
@@ -61,7 +62,7 @@ Opening $d_p=u_p\oplus r_p$ costs one bit per party; expanding $(d_0\oplus r_0)(
 XORing these products over the disjoint parents gives the sample's next branch bit $\nu_i$.
 The path slot evolves as $\rho_{i,d+1}=2\rho_{i,d}+\nu_i$.
 The parties open $\nu_i\oplus r_{q,i,\mathrm{next}}$ and append it to the existing masked prefix.
-Both the private factors and this masked path therefore describe the same partition; the factors prepare the next bit, and the path addresses the histogram keys.
+This advances the partition while retaining the tree-level G/H encodings.
 
 \noindent\textbf{Histogram construction.}
 For each $(i,f,d)$, the dealer generates fresh vector-output point-function shares of
@@ -91,7 +92,7 @@ Writing the three output coordinates as $\varphi^{(0)},\varphi^{(g)},\varphi^{(h
 \end{equation}
 Here $b=\beta+1$; the indices $(i,f,d)$ on $\varphi$ are suppressed.
 Reconstruction cancels the input masks and gives exactly Eq.~\eqref{eq:histogram} over the arithmetic ring.
-The outputs are ordinary arithmetic shares.
+The outputs are ordinary arithmetic shares, so local bin-prefix sums can feed split scoring directly.
 Selector coordinates are unscaled bits, so the ring products introduce no fixed-point rescaling.
 After the root, only left-child histograms are directly evaluated; right-child histograms follow by subtracting them from the parent histograms.
 This replaces the repeated node-payload openings of FSS histogram training~\cite{jiang2024sigbdt} with one tree-level G/H opening and incremental path bits.
@@ -142,64 +143,55 @@ LIFT combines inversion-free ranking~\cite{li2025gibbon} with a bounded represen
 
 \noindent\textbf{Secure score computation.}
 A public sample bound and the input precision determine a common statistics precision $f_{\mathrm{stat}}$.
-Converted parent and left statistics are denoted by bars; right statistics are their differences.
-Range bounds and log evaluation below refer to their integer encodings.
-The public precision is chosen so that regularized denominators and $\bar\lambda$ are positive and
-$|\bar\Delta|<2^{62}$, $0<\bar V<2^{62}$.
-For a concrete public check, let $U_G$ bound $|\bar G_L|+|\bar G_R|$ and let $U_H$ bound $\bar H$, including conversion margins.
-The identity $\bar\Delta=\bar b\bar G_L-\bar a\bar G_R$ and positive child denominators give
-\begin{equation}
-|\bar\Delta|\le U_G(U_H+2\bar\lambda),\qquad
-\bar V\le (U_H+2\bar\lambda)^2/4.
-\label{eq:lift-public-score-range}
-\end{equation}
-Placing both upper bounds below $2^{62}$ gives a sufficient public range check for the selected precision.
-Sample-wise gradient and Hessian bounds supply $U_G,U_H$ from public $N$; the same precision then applies to every node.
+Bars denote the integer encodings of converted parent and left statistics; right statistics are their differences.
+The precision is chosen to keep the regularized denominators positive and the residual products within the signed arithmetic range.
+This choice applies to every node, so the computation follows a public plan throughout the tree.
 On a common statistics grid, integer encoding contributes the same log offset to every candidate.
 Masked quadratic gates generate $\bar\Delta$ and $\bar V$; parent masks are shared within a candidate batch, while candidate and output masks are fresh.
 Expanding the two quadratic expressions on masked inputs gives public terms and linear combinations of pre-shared mask products.
-Section~\ref{supp-sec:supp-protocols} of the supplementary material gives the expansion.
+The gate expansion and public range checks appear in supplementary Sections~\ref{supp-sec:supp-protocols} and~\ref{supp-sec:supp-score-profile}.
 
-We evaluate a public dyadic log staircase $\mathcal L_q$ with Q24 output (24 fractional bits).
-For $|x|=2^e y$ with $y\in[1,2)$, it adds the integer exponent $e$ to a table approximation of $\log_2 y$.
-FSS comparisons identify the secret exponent and signed scale $A(x)$ such that $xA(x)=|x|2^{61-e}$.
+We evaluate a public dyadic log staircase $\mathcal L_q$ with $f_{\log}$ fractional bits.
+For a nonzero input $|x|=2^e y$ with $y\in[1,2)$, it adds the integer exponent $e$ to a table approximation of $\log_2 y$.
+FSS comparisons identify the secret exponent and a signed scaling factor $A(x)$ that maps $x$ to the fixed-point encoding of $y$.
 Correlated FSS outputs provide $[A(x)]$ and $[r_xA(x)]$, allowing the local computation
 \begin{equation}
 [u+r_u]=\hat x[A(x)]-[r_xA(x)]+[r_u].
 \label{eq:lift-log-normalize}
 \end{equation}
-After opening this masked normalized value, a $2^q$-interval table supplies the fractional log.
-Its grid rounds the mantissa down and uses downward-rounded Q24 log coefficients.
-This specializes the normalization tools of fixed-point FSS~\cite{boyle2021mixedmode,jawalkar2024orca,gupta2024sigma}.
-It evaluates the staircase using $O(\ell+2^q)$ threshold queries per argument, rather than $O(\ell2^q)$ for a flat table.
+After opening this masked normalized value, a $2^q$-interval table supplies the fractional log using a downward-rounded mantissa grid and coefficients.
+The exponent and mantissa stages require $O(\ell+2^q)$ threshold queries in total~\cite{boyle2021mixedmode,jawalkar2024orca,gupta2024sigma}.
+This separates the work of locating the input's magnitude from approximating its position within one fixed interval.
 For a nonzero residual, the integer score is
 \begin{equation}
 s_{j,k}=2\mathcal L_q(|\bar\Delta_{j,k}|)-\mathcal L_q(\bar V_{j,k}).
 \label{eq:lift-encoded-score}
 \end{equation}
-A secret nonzero test selects the sentinel $-2^{31}$ when $\bar\Delta=0$.
+A secret nonzero test assigns zero residuals a sentinel below every nonzero score.
 Section~\ref{sec:lift-correctness} bounds the ranking error from statistics conversion and the log grid.
 
 \noindent\textbf{Secure selection.}
-The nonzero scores lie in $(-62,124)2^{24}$, so every encoded score, including the sentinel, fits a signed 32-bit integer.
-Locally reducing each 64-bit arithmetic share modulo $2^{32}$ therefore preserves the exact encoded score.
+The bounded log representation fits a signed 32-bit score under the numerical profile in supplementary Section~\ref{supp-sec:supp-score-profile}.
+Let $\ell_s=32$ be the selector's score width.
+Locally reducing the arithmetic shares modulo $2^{\ell_s}$ preserves each encoded score exactly.
+The selector therefore compares compact integers even though the statistics and residuals use wider arithmetic.
 For each candidate, party $P_p$ forms
 \begin{equation}
-u_p=([s]_{p}+r_p^{\mathrm{gc}})\bmod2^{32},
+u_p=([s]_{p}+r_p^{\mathrm{gc}})\bmod2^{\ell_s},
 \label{eq:lift-gc-input}
 \end{equation}
 using fresh independent dealer masks.
 The scoring-completion exchange also carries these masked inputs.
-From $u=(u_0+u_1)\bmod2^{32}$, the garbled circuit adds the encoded inputs $(u-r_0^{\mathrm{gc}})\bmod2^{32}$ and $-r_1^{\mathrm{gc}}\bmod2^{32}$ to recover the score internally.
-This joins the scoring output to the selector without a separate masked-input handoff.
+With $u=(u_0+u_1)\bmod2^{\ell_s}$, the garbled circuit combines the encoded inputs $u-r_0^{\mathrm{gc}}$ and $-r_1^{\mathrm{gc}}$ in this ring to recover the score internally.
+This joins scoring to selection in the same exchange that completes the scores, saving a separate masked-input handoff.
 
 The preprocessed circuit pairs adjacent candidates in their public order and carries an unpaired candidate to the next level.
 Only the $K$ actual bin boundaries participate; padding the FSS address space adds no candidates.
-A comparison selects the right candidate when $s_R>s_L+1024$ and the left otherwise.
+For a public integer tolerance $\tau_{\rm raw}$ on the score grid, a comparison selects the right candidate when $s_R>s_L+\tau_{\rm raw}$ and the left otherwise.
 This fixes both the tolerance and the tie rule, including the all-zero-residual case.
-The circuit sign-extends both operands to 33 bits to accommodate this tolerance.
-It reveals the winning owner and delivers the candidate index only to that owner.
-The 32-bit circuit implements this integer score rule exactly; its ranking guarantee follows from the log-grid and tolerance bounds.
+The circuit sign-extends the scores by one bit to compare against the profile's tolerance without overflow.
+The circuit reveals the winning owner and delivers the candidate index only to that owner.
+The owner can then evaluate the rule on its private bins, supplying the branch information consumed by the next aggregation or leaf call.
 
 \subsection{Leaf Weight Computation and Prediction Update}
 \label{sec:lift-leaf}
@@ -234,15 +226,13 @@ Left statistics follow from parent totals minus right statistics.
 Thus the final private branches produce leaf statistics directly, without extending a separate full leaf-path representation.
 
 \noindent\textbf{Leaf weight computation.}
-For each leaf $j$, we compute the learning-rate-scaled value $v_j=-\eta G_j/(H_j+\lambda)$.
+The forward pass supplies the leaf statistics; the solver transforms them into the learning-rate-scaled values $v_j=-\eta G_j/(H_j+\lambda)$.
 For a public bound $|G_j|\le\rho H_j$, choose a secret power of two $\beta_j$ and jointly normalize
 $c_j=(H_j+\lambda)\beta_j\in[1/2,1)$ and $n_j=-G_j\beta_j$.
 Then $v_j=\eta n_j/c_j$ and $|n_j|\le\rho c_j$.
 Joint normalization confines the reciprocal approximation to one fixed interval while preserving the quotient.
-FSS comparisons against powers of two produce the shared Q20 factor; one batched multiplication and truncation normalizes both inputs.
-The Q16 logistic table gives $|g_i|\le150h_i$; summing over a node gives $|G_j|\le150H_j$.
-Thus $\rho=150$ bounds the normalized numerator independently of node size.
-The stated normalization profile covers $N\le10^6$ and $\lambda_{\mathrm{raw}}=66$; its table and range derivation appear in the supplementary material.
+A sample-wise logistic bound $|g_i|\le\rho h_i$ also bounds every node aggregate, so the normalized numerator remains bounded as the tree partitions change.
+FSS comparisons against powers of two produce the shared normalization factor; one batched multiplication and truncation applies it to both inputs.
 
 Divide $[1/2,1)$ into $M$ equal intervals with centers $t_k$.
 On interval $k$, approximate the reciprocal by
@@ -250,25 +240,20 @@ On interval $k$, approximate the reciprocal by
 P_k(c)=\frac{3}{t_k}-\frac{3c}{t_k^2}+\frac{c^2}{t_k^3}.
 \label{eq:lift-leaf-poly}
 \end{equation}
-Its relative reciprocal error is $|(c-t_k)/t_k|^3$.
+Its relative reciprocal error is $|(c-t_k)/t_k|^3$, giving a cubic decrease in approximation error as the intervals narrow.
 The endpoint pieces extend by the normalization rounding margin.
-Weighted DCFs share the shifted interval boundaries and coefficient differences, evaluating this polynomial on masked $c$~\cite{boyle2021mixedmode}.
-The normalized $c$ and $n$ use Q24 and Q23, respectively; coefficients use Q30.
-The encoded polynomial has scale Q78.
-An exact signed lift of $n$ and one 128-bit Beaver product yield $\eta nP_k(c)$ at scale Q117, including the public Q16 learning rate.
-Let $Z$ denote the signed integer encoding of this Q117 product.
+Weighted DCFs select the interval's coefficients and evaluate the polynomial on masked $c$~\cite{boyle2021mixedmode}.
+The normalized inputs use compact fixed-point formats, while polynomial accumulation and the final product retain additional precision in a wider ring.
+One 128-bit Beaver product combines $n_j$ and $P_k(c_j)$, and multiplication by the public learning rate completes the leaf value.
+Retaining the intermediate precision concentrates the final rounding in a single output conversion.
 
-To return Q16, open $U=(Z+r)\bmod2^{128}$ with a fresh mask. Put $U_{\rm lo}=U\bmod2^{101}$ and $r_{\rm lo}=r\bmod2^{101}$. A DCF on the existing public low part gives shares of the carry $c_{\rm carry}=\mathbf1[U_{\rm lo}<r_{\rm lo}]$. Compute the signed lift of
-\begin{equation}
-\left(\left\lfloor\frac{U}{2^{101}}\right\rfloor
--\left\lfloor\frac{r}{2^{101}}\right\rfloor-c_{\rm carry}\right)\bmod2^{27}.
-\label{eq:lift-leaf-truncate}
-\end{equation}
-The floors use canonical unsigned representatives. This gives exactly $\lfloor Z/2^{101}\rfloor$ in the declared signed range.
-A second DCF and an independently shared constant decode the signed result to 64-bit arithmetic shares.
-The carry adds one local DCF evaluation per leaf and no further opening or round; its construction is detailed in Section~\ref{supp-sec:supp-truncation} of the supplementary material.
-The final floor contributes less than one output unit of numerical error.
-For $M=64$ and the Q16 encoding $\eta_{\mathrm{raw}}=6554$ of learning rate $0.1$, the declared normalization and truncation bounds give fewer than two Q16 output units of error relative to the encoded-input quotient.
+That conversion implements an exact signed floor.
+The parties open the masked product once; a DCF on its low part supplies the borrow needed when removing the mask and discarding the fractional bits.
+The correction uses the same opening, so exact truncation adds local evaluation without another online round.
+Signed decoding returns arithmetic shares in the output ring, ready for the prediction update below.
+Supplementary Section~\ref{supp-sec:supp-truncation} gives the scale calculation and decoder construction.
+Under the numerical profile in supplementary Section~\ref{supp-sec:supp-leaf-profile}, normalization, approximation, coefficient quantization, and final floor together contribute fewer than two Q16 output units of error relative to the encoded-input quotient.
+The routing state retained by the forward pass remains available throughout these nonlinear operations.
 
 \noindent\textbf{Prediction update.}
 Let $r^L_{v,j},r^R_{v,j}$ be fresh masks for the two leaf values below parent $j$ and put $d_j=r^R_{v,j}-r^L_{v,j}$.
@@ -280,7 +265,9 @@ During the forward pass, retain $[m_{j,i}]$, $[m^R_{j,i}]$, and
 +\omega_{j,i}[d_jr^b_{j,i}m_{j,i}]\bigr).
 \label{eq:lift-leaf-correction}
 \end{equation}
-These nine coordinates form the retained linear basis and mask correction.
+These nine coordinates supply the retained routing basis and its correction for the preselected leaf-value masks.
+The masks are independent of the values that the solver will later compute, so the forward pass can prepare the correction before those values are available.
+The solver changes the values attached to leaves; the sample-to-leaf assignment is already fixed by the final splits.
 After solving the leaf values, open $\hat v=v+r_v$ and compute
 \begin{equation}
 [\Delta z_i]=\sum_j\bigl(\hat v^L_j[m_{j,i}]
@@ -295,7 +282,9 @@ The parent paths and private branches therefore serve both directions across the
 \label{sec:lift-composition}
 
 Algorithm~\ref{alg:lift-training} composes the protocols.
+Shared histograms feed split scoring directly, and the selected owner evaluates its rule to prepare the next partition update.
 Each ordinary split returns to $\Pi_{\mathsf{Agg}}$; the final internal splits feed $\Pi_{\mathsf{Leaf}}$.
+The leaf solver consumes the terminal statistics while the routing basis is retained, and its shared outputs then flow through local prediction update into the next tree's derivative computation.
 Each new tree refreshes its G/H and path masks, while the unchanged private-bin encoding is reused.
 
 \begin{algorithm}[t]

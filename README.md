@@ -35,6 +35,8 @@ Preliminaries、Problem Formulation、The LIFT Framework、Security and Correctn
 
 2026-11-12 全文审校补充了协议输入输出、两层树示例、分区聚合伪代码、公开数值范围检查及归一化误差推导，并统一了实际桶数与 FSS 补齐域、学习率缩放和掩码记号。实验按既有数值和比较方式统一报告在线时间。该轮正文编译为 11 页，补充材料为 5 页；正文后续为摘要、Introduction 和 Conclusion 预留篇幅。审校记录与验证结果位于 `ppml_engine/research/paper_planning/20261112_full_review/`。
 
+后续结构调整以 commit `55b02cc` 为基线：正文集中解释有界残差评分、评分到选择的交接、联合归一化，以及跨叶值求解器保留路由状态的收益。具体精度配置、公开范围检查、Q78/Q117 尺度推导和截断解码集中在补充材料 I-C、III-B、III-D；正文的数值保证引用这些配置。Overview 中的简短例子沿用原文。该轮正文为 11 页、补充材料为 5 页，记录位于 `ppml_engine/research/paper_planning/20261112_method_numerics_restructure/`。
+
 ## 图片与绘图材料
 
 论文中使用的图片统一放进 `figures/`。主文件已设置 `\graphicspath{{figures/}}`，章节中可直接写 `\includegraphics[width=\linewidth]{图片文件名}`。

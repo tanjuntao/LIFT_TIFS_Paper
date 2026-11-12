@@ -30,19 +30,19 @@ At the leaf layer, $b=\hat b+(1-2\hat b)r^b$ gives $m^R=mb$. Substitution into t
 Exactly one leaf contributes. Aggregation and routing introduce no new fixed-point error, and the learning rate is included once in $v$.
 
 \noindent\textbf{Split-ranking error.}
-Suppose the downward log staircase has error
-$\varepsilon_q=\log_2(1+2^{-q})+\varepsilon_{\rm coef}$, with $\varepsilon_{\rm coef}\le2\cdot2^{-24}$.
+Let $\varepsilon_{\rm coef}$ bound the downward rounding error of the log coefficients in decoded units. The $q$-bit mantissa grid gives total log error
+$\varepsilon_q=\log_2(1+2^{-q})+\varepsilon_{\rm coef}$.
 For the integer encodings in Section~\ref{sec:lift-split}, define
 $\bar R_k=2^{-2f_{\rm stat}}\bar\Delta_k^2/\bar V_k$,
-$h_{\rm tour}=\lceil\log_2K\rceil$, and $\tau=1024\cdot2^{-24}$.
-The selected candidate satisfies
+$h_{\rm tour}=\lceil\log_2K\rceil$, and $\tau=2^{-f_{\rm log}}\tau_{\rm raw}\ge0$, the selector tolerance in decoded log units.
+With the zero-residual sentinel more than $\tau_{\rm raw}$ below every nonzero score, the selected candidate satisfies
 \begin{equation}
 \bar R_{k^\star}\ge\alpha\max_k\bar R_k,
 \qquad \alpha=2^{-(3\varepsilon_q+h_{\rm tour}\tau)}.
 \label{eq:lift-ranking-bound}
 \end{equation}
 After subtracting the common encoding offset, the decoded score error lies in $[-2\varepsilon_q,\varepsilon_q]$; the tournament loses at most $h_{\rm tour}\tau$.
-For $q=8,K=112$, $\alpha>0.988$ on the converted statistics. Since the child score is a nonnegative candidate-independent term plus a positive multiple of $\bar R_k$, the same multiplicative guarantee holds for the regularized child score on that statistics grid.
+The profile in supplementary Section~\ref{supp-sec:supp-score-profile} gives $\alpha>0.988$ at $q=8,K=112$ on the converted statistics. Since the child score is a nonnegative candidate-independent term plus a positive multiple of $\bar R_k$, the same multiplicative guarantee holds for the regularized child score on that statistics grid.
 If $R_k=\Delta_k^2/V_k$ on the original statistics and $|R_k-\bar R_k|\le E_k$, set $E_{\max}=\max_k E_k$. Then
 \begin{equation}
 R_{k^\star}\ge\alpha\max_kR_k-\alpha E_{\max}-E_{k^\star}.
@@ -51,8 +51,8 @@ R_{k^\star}\ge\alpha\max_kR_k-\alpha E_{\max}-E_{k^\star}.
 The conversion term vanishes at unchanged statistics precision. The 32-bit score representation and GC comparison are exact for the declared score rule.
 
 \noindent\textbf{Leaf-value error.}
-For $c\in[1/2,1)$, $|n|\le\rho c$, and normalization errors $\delta_c,\delta_n$, quotient perturbation is at most
+For $c\in[1/2,1)$, $|n|\le\rho c$, and normalization errors $\delta_c<1/2$ and $\delta_n$, quotient perturbation is at most
 $E_{\rm norm}=(\delta_n+\rho\delta_c)/(1/2-\delta_c)$.
 The reciprocal polynomial satisfies $cP(c)-1=((c-t_k)/t_k)^3$.
-With $\rho=150$, $M=64$, $\delta_c=2\cdot2^{-24}$, $\delta_n=2\cdot2^{-23}$, Q30 coefficients, and $\eta=6554/65536$, normalization, polynomial approximation, coefficient quantization, and final floor together contribute fewer than two Q16 output units relative to $-\eta G/(H+\lambda)$ on the supplied encoded inputs.
+The leaf error combines normalization, polynomial approximation, coefficient quantization, and the exact final floor. Under the numerical profile in supplementary Section~\ref{supp-sec:supp-leaf-profile}, their sum is fewer than two Q16 output units relative to $-\eta G/(H+\lambda)$ on the supplied encoded inputs.
 Section~\ref{supp-sec:supp-numerics} of the supplementary material derives these bounds and the statistics-conversion envelope. Together, these results give exact partition propagation and routing, a bounded split-ranking loss, and a bounded leaf-value error for the numerical training procedure.
