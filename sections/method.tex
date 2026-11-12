@@ -35,6 +35,7 @@ The tree-level G/H encoding serves all three stages.
 The aggregation protocol takes private bins and shared tree-level G/H.
 At depth $d>0$, it also consumes the depth-$(d-1)$ partition and its selected splits, and returns the depth-$d$ partition and shared histograms.
 At the root every sample belongs to node $1$.
+Throughout Algorithms~\ref{alg:lift-aggregation}--\ref{alg:lift-training}, each call consumes its prescribed preprocessing material; operations over nodes, candidates, and samples at the same depth are batched.
 
 \noindent\textbf{Masked inputs.}
 For feature $f$, write $\beta_{i,f}=b_{i,f}-1$ for the zero-based bin index.
@@ -97,23 +98,24 @@ Selector coordinates are unscaled bits, so the ring products introduce no fixed-
 After the root, only left-child histograms are directly evaluated; right-child histograms follow by subtracting them from the parent histograms.
 This replaces the repeated node-payload openings of FSS histogram training~\cite{jiang2024sigbdt} with one tree-level G/H opening and incremental path bits.
 
-\begin{algorithm}[t]
-\caption{$\Pi_{\mathsf{Agg}}$: advance and aggregate}
+\begin{algorithm}[!t]
+\caption{Weighted Aggregation ($\Pi_{\mathsf{Agg}}$)}
 \label{alg:lift-aggregation}
 \begin{algorithmic}[1]
-\REQUIRE Depth $d$; masked bins and tree-level G/H; previous partition state and selected splits if $d>0$.
+\REQUIRE Depth $d$; private and masked bins; masked tree-level G/H; for $d>0$, parent partition, parent histograms, and selected rules.
+\ENSURE Shared depth-$d$ histograms; updated private factors and masked paths.
 \IF{$d=0$}
   \STATE Set root factors to $1$ and path prefixes to the empty string.
 \ELSE
   \STATE Each owner updates its private child factors.
-  \STATE Multiply the two factors for each right child; XOR the Boolean products over parents for each sample.
+  \STATE Securely multiply the two factors for each right child; XOR the Boolean products over parents for each sample.
   \STATE Open and append the new masked path bit.
 \ENDIF
 \STATE Evaluate Eq.~\eqref{eq:lift-hist-eval} for the root, or for each left child at depth $d$.
 \IF{$d>0$}
   \STATE Subtract each left histogram from its parent histogram to obtain the right histogram.
 \ENDIF
-\ENSURE Shared depth-$d$ histograms and the matching partition state.
+\STATE \textbf{return} the histograms and updated partition state.
 \end{algorithmic}
 \end{algorithm}
 
@@ -121,8 +123,8 @@ This replaces the repeated node-payload openings of FSS histogram training~\cite
 \label{sec:lift-split}
 
 The split protocol consumes a node's shared histograms and returns the winning owner publicly and the winning rule to that owner.
-Local prefix sums produce all candidate statistics.
 Its two stages turn a fractional gain into a bounded integer score and feed those scores directly to a preprocessed selector.
+Algorithm~\ref{alg:lift-split-selection} applies the protocol to all nodes at one internal depth.
 
 \noindent\textbf{Gain reformulation.}
 For candidate $k$ at node $j$, set $a=H_{L,k}+\lambda$, $b=H_{R,k}+\lambda$, $Q_j=a+b=H_j+2\lambda$, and
@@ -185,19 +187,37 @@ The scoring-completion exchange also carries these masked inputs.
 With $u=(u_0+u_1)\bmod2^{\ell_s}$, the garbled circuit combines the encoded inputs $u-r_0^{\mathrm{gc}}$ and $-r_1^{\mathrm{gc}}$ in this ring to recover the score internally.
 This joins scoring to selection in the same exchange that completes the scores, saving a separate masked-input handoff.
 
-The preprocessed circuit pairs adjacent candidates in their public order and carries an unpaired candidate to the next level.
-Only the $K$ actual bin boundaries participate; padding the FSS address space adds no candidates.
-For a public integer tolerance $\tau_{\rm raw}$ on the score grid, a comparison selects the right candidate when $s_R>s_L+\tau_{\rm raw}$ and the left otherwise.
-This fixes both the tolerance and the tie rule, including the all-zero-residual case.
-The circuit sign-extends the scores by one bit to compare against the profile's tolerance without overflow.
-The circuit reveals the winning owner and delivers the candidate index only to that owner.
-The owner can then evaluate the rule on its private bins, supplying the branch information consumed by the next aggregation or leaf call.
+The tournament uses the $K$ actual bin boundaries in public order.
+For a public integer tolerance $\tau_{\rm raw}$, it selects the right candidate when $s_R>s_L+\tau_{\rm raw}$ and the left otherwise, fixing the tie rule even when all residuals vanish.
+One additional comparison bit accommodates the profile's tolerance.
+The winning owner receives the candidate index and applies its rule in the subsequent aggregation or leaf call.
+
+\begin{algorithm}[!t]
+\caption{Split Selection ($\Pi_{\mathsf{BestSplit}}$)}
+\label{alg:lift-split-selection}
+\begin{algorithmic}[1]
+\REQUIRE Shared node histograms at one depth; public candidate order, feature ownership, $\lambda$, and numerical profile.
+\ENSURE Public winning owners; each winning index delivered only to its owner.
+\STATE Compute node totals from one feature's histogram and candidate left statistics from bin-prefix sums.
+\STATE Convert parent and left statistics and $\lambda$ to the common public statistics grid.
+\STATE Obtain right statistics by subtraction and form regularized child denominators.
+\STATE Evaluate masked quadratic gates for $\bar\Delta$ and $\bar V$ using Eq.~\eqref{eq:lift-residual}.
+\STATE Evaluate the residual-log gates of Eq.~\eqref{eq:lift-encoded-score}, securely assigning the sentinel to zero residuals, to obtain local score shares.
+\STATE Locally reduce score shares to the selector ring.
+\STATE Each party forms its masked GC inputs $u_p$ by Eq.~\eqref{eq:lift-gc-input}.
+\STATE \textbf{Joint exchange:} carry $u_p$ in the scoring-completion message.
+\STATE Recover the encoded scores inside the preprocessed GC.
+\STATE Run the public-order tolerance tournament, carrying unpaired candidates to the next level.
+\STATE \textbf{return} winning owners publicly and each winning index only to its owner.
+\end{algorithmic}
+\end{algorithm}
 
 \subsection{Leaf Weight Computation and Prediction Update}
 \label{sec:lift-leaf}
 
 The leaf protocol takes the final internal partition and its selected rules, and returns shared leaf values and sample-score increments.
 It uses the same routing coefficients twice: first to aggregate samples into leaves, then to distribute the solved values back to samples.
+Algorithm~\ref{alg:lift-leaf} makes this retained state explicit across the leaf solver.
 
 \noindent\textbf{Leaf statistics.}
 Let $W=L/2$ be the number of final internal nodes.
@@ -278,34 +298,54 @@ Here $\Delta z_i$ is the learning-rate-scaled increment: reconstruction gives th
 The reverse pass uses local linear combinations, without another FSS evaluation or fixed-point multiplication.
 The parent paths and private branches therefore serve both directions across the leaf solver; the retained basis occupies $O(NL)$ ring elements.
 
+\begin{algorithm}[!t]
+\caption[Leaf Weight Computation and Prediction Update ($\Pi_{\mathsf{Leaf}}$)]{Leaf Weight Computation\\and Prediction Update ($\Pi_{\mathsf{Leaf}}$)}
+\label{alg:lift-leaf}
+\begin{algorithmic}[1]
+\REQUIRE Final parent partition and shared totals; owner-private rules and bins; masked tree-level G/H; public $\eta,\lambda$ and solver profile.
+\ENSURE Shared scaled leaf values $[\mathbf v]$ and sample increments $[\Delta\mathbf z]$.
+\STATE Each final split owner evaluates its branch bits and opens $\hat b=b\oplus r^b$.
+\STATE Evaluate the nine-coordinate routing keys at the parent paths, using the selected owner blocks.
+\STATE Form $[m^R]$ and right-leaf G/H by Eqs.~\eqref{eq:lift-right-membership}--\eqref{eq:lift-leaf-stat}; obtain left totals by parent-minus-right.
+\STATE \textbf{Retain} $[m],[m^R],[R_i]$ from Eq.~\eqref{eq:lift-leaf-correction}, using the preselected leaf masks $r_v$.
+\STATE Jointly normalize $-G$ and $H+\lambda$ to shared $n,c$.
+\STATE Evaluate the reciprocal polynomial $P_k(c)$ of Eq.~\eqref{eq:lift-leaf-poly}.
+\STATE Securely lift the signed numerator, multiply it by the polynomial value, and scale once by public $\eta$.
+\STATE Apply exact signed-floor conversion to obtain $[\mathbf v]$.
+\STATE Open $\hat v=v+r_v$ using the same preselected masks.
+\STATE \textbf{Locally compute} $[\Delta\mathbf z]$ from $\hat v$ and the retained state by Eq.~\eqref{eq:lift-backfill}.
+\STATE \textbf{return} $[\mathbf v]$ and $[\Delta\mathbf z]$.
+\end{algorithmic}
+\end{algorithm}
+
 \subsection{Putting Everything Together}
 \label{sec:lift-composition}
 
 Algorithm~\ref{alg:lift-training} composes the protocols.
-Shared histograms feed split scoring directly, and the selected owner evaluates its rule to prepare the next partition update.
-Each ordinary split returns to $\Pi_{\mathsf{Agg}}$; the final internal splits feed $\Pi_{\mathsf{Leaf}}$.
-The leaf solver consumes the terminal statistics while the routing basis is retained, and its shared outputs then flow through local prediction update into the next tree's derivative computation.
+Shared histograms feed split selection; ordinary splits return to aggregation, and final splits enter the leaf protocol.
+Its shared increments update the scores used by the next tree's derivative computation.
 Each new tree refreshes its G/H and path masks, while the unchanged private-bin encoding is reused.
 
-\begin{algorithm}[t]
-\caption{$\Pi_{\mathsf{LIFT}}$: secure boosting}
+\begin{algorithm}[!t]
+\caption{Secure GBDT Training ($\Pi_{\mathsf{LIFT}}$)}
 \label{alg:lift-training}
 \begin{algorithmic}[1]
-\REQUIRE Private binned features and labels; public $T,D,\eta,\lambda$ and initial scores.
-\ENSURE Distributed split rules and shared leaf values $v_j=\eta w_j$.
+\REQUIRE Private binned features and labels; public $T,D,\eta,\lambda$, initial scores, and numerical profile.
+\ENSURE Public split owners; owner-private rules and shared learning-rate-scaled leaf values.
 \STATE Initialize $[\mathbf y],[\mathbf z^{(0)}]$ and the fixed masked-bin inputs.
 \FOR{$t=1,\ldots,T$}
-  \STATE Securely compute $[\mathbf g],[\mathbf h]$ from $[\mathbf z^{(t-1)}]$.
+  \STATE Securely compute $[\mathbf g],[\mathbf h]$ from $[\mathbf z^{(t-1)}]$ and $[\mathbf y]$.
   \STATE Open the freshly masked tree-level G/H.
   \FOR{$d=0,\ldots,D-1$}
     \STATE Advance the partition and construct depth-$d$ histograms with Algorithm~\ref{alg:lift-aggregation}.
-    \STATE Select splits with $\Pi_{\mathsf{BestSplit}}$.
+    \STATE Select splits with Algorithm~\ref{alg:lift-split-selection}.
     \IF{$d=D-1$}
-      \STATE Compute leaf statistics, values, and $[\Delta\mathbf z]$ with $\Pi_{\mathsf{Leaf}}$.
+      \STATE Obtain shared leaf values and $[\Delta\mathbf z]$ with Algorithm~\ref{alg:lift-leaf}.
     \ENDIF
   \ENDFOR
   \STATE $[\mathbf z^{(t)}]\gets[\mathbf z^{(t-1)}]+[\Delta\mathbf z]$.
 \ENDFOR
+\STATE \textbf{return} public split owners, owner-private rules, and shared leaf values.
 \end{algorithmic}
 \end{algorithm}
 

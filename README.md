@@ -39,6 +39,8 @@ Preliminaries、Problem Formulation、The LIFT Framework、Security and Correctn
 
 Overview 图在 commit `ea9a641` 之后重绘为通栏机制图，采用可编辑 draw.io 源文件及原生导出的矢量 PDF，突出树级载荷复用、评分与选择的共享交接、跨叶值求解器保留的路由状态。图源和重建方式见 `figures/README.md`，本轮记录位于 `ppml_engine/research/paper_planning/20261112_overview_redesign/`。
 
+方法节现包含四个算法：Weighted Aggregation、Split Selection、Leaf Weight Computation and Prediction Update、Secure GBDT Training。所有算法在开头统一列出 Input / Output；两个新增协议算法突出评分完成与 GC 输入的联合交换，以及跨叶值求解器保留路由状态的顺序。该轮以 commit `8ee2a5e` 为基线，正文 13 页、补充材料 5 页，记录位于 `ppml_engine/research/paper_planning/20261112_algorithm_blocks/`。
+
 ## 图片与绘图材料
 
 论文中使用的图片统一放进 `figures/`。主文件已设置 `\graphicspath{{figures/}}`，章节中可直接写 `\includegraphics[width=\linewidth]{图片文件名}`。
