@@ -3,4 +3,53 @@
 \section{Introduction}
 \label{sec:intro}
 
-% TODO: Introduce the problem, motivation, and contributions.
+Gradient boosting decision trees (GBDTs) are widely used for prediction on tabular data, including credit assessment and fraud detection~\cite{chen2016xgboost,cheng2021secureboost,jiang2024sigbdt}.
+In collaborative applications, two organizations may hold complementary features for the same individuals, while labels reside with one organization.
+Secure vertical training enables them to learn a joint model while protecting private features, labels, and intermediate statistics~\cite{wu2020pivot,lu2023squirrel}.
+Its practical cost depends heavily on the network: each tree repeatedly aggregates sample statistics, chooses splits, and updates predictions, so both message volume and sequential exchanges contribute to online latency.
+
+Existing frameworks accelerate this computation using homomorphic encryption, secret sharing, and function secret sharing (FSS)~\cite{cheng2021secureboost,lu2023squirrel,jiang2024sigbdt,song2025guardgbdt,li2025gibbon}.
+FSS is particularly useful in the preprocessing model, where input-independent keys move substantial work offline and permit local evaluation on masked inputs~\cite{boyle2021mixedmode}.
+SiGBDT reuses masked bucket selectors for histogram construction, while Gibbon reuses a private bucket matrix across gradient vectors.
+These designs motivate a further question: how can the evolving sample partition and the dependencies between training stages be used to reduce the online work of an entire boosting tree?
+
+Three connected costs shape this problem.
+First, a tree repeatedly aggregates the same gradients and Hessians over different sample groups.
+Forming a new masked gradient/Hessian payload for each node repeats wide-value communication even though the original per-sample values stay fixed within the tree.
+Second, split search turns fractional candidate scores into a winning rule; the score representation and its handoff to secure selection determine both arithmetic cost and interaction depth.
+Third, leaf computation uses a sample-to-leaf assignment to aggregate statistics and later uses the same assignment to return solved leaf values to samples.
+The nonlinear solver separates these two uses, creating an opportunity to preserve and reuse their common routing state.
+
+We present \emph{Low-Interaction FSS-Based Training} (LIFT), a secure two-party GBDT framework organized around \emph{secret-partition reuse}.
+The secret partition records which node contains each sample.
+LIFT represents its evolution by compact masked paths while retaining a single encoding of the tree's original gradients and Hessians.
+This state connects histogram construction to the final leaf computation; a coordinated scoring-and-selection protocol supplies the split decisions between successive partitions.
+The resulting design reduces repeated wide-payload transmissions and dependent exchanges across the complete training loop.
+Our three protocol contributions are as follows:
+
+\begin{itemize}
+\item \textbf{Reusable weighted aggregation.}
+$\Pi_{\mathsf{Agg}}$ advances the secret partition and combines its paths with tree-level statistical encodings through vector-output FSS.
+It constructs child histograms directly, eliminating repeated openings of node-specific gradient and Hessian vectors.
+
+\item \textbf{Coordinated split scoring and selection.}
+$\Pi_{\mathsf{BestSplit}}$ derives a residual representation that preserves regularization and ranks candidates through bounded logarithmic scores.
+The scores fit a 32-bit preprocessed selector, and their completion exchange also supplies the selector's masked inputs, removing a separate online handoff.
+
+\item \textbf{Bidirectional leaf computation.}
+$\Pi_{\mathsf{Leaf}}$ retains its routing basis while a polynomial solver computes leaf values from jointly normalized statistics.
+After opening masked leaf values, it updates sample predictions by local linear combinations, reusing the same assignment that generated the leaf statistics.
+\end{itemize}
+
+We prove simulation-based security in the semi-honest two-party model with input-independent trusted-dealer preprocessing.
+The analysis establishes exact aggregation and routing and bounds the errors from split ranking and leaf-value approximation.
+At fixed numerical widths, batching by depth lets the three protocols use $O(D)$ sequential online exchanges for a tree of depth $D$.
+
+Our evaluation compares LIFT with SiGBDT, Guard-GBDT, and Gibbon on two WAN links.
+On the default 100,000-sample workload, LIFT takes 7.73--13.10 seconds per tree, achieving $21.8$--$26.9\times$ faster online training than SiGBDT, the fastest baseline, with $82.6\%$ lower maximum-party send volume.
+Against a matched FSS implementation, the three protocols together yield a $3.62$--$4.05\times$ speedup.
+LIFT also trains on one million samples in 53.78 seconds per tree on the 40 Mbit/s, 80 ms RTT link.
+% XXX: Fill the range of online speedups over the fastest completed baseline
+% for each of the three real workloads and both WANs in Table~\ref{tab:lift-large-efficiency}.
+Across the three real-data workloads, online speedups over the fastest secure baseline range from \textcolor{red}{XXX}$\times$ to \textcolor{red}{XXX}$\times$.
+On the fixed stratified test split of six binary classification datasets, LIFT's accuracy stays within 0.91 percentage points of centralized XGBoost.

@@ -3,4 +3,7 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-% TODO: Summarize the findings and future work.
+We presented LIFT, a secure two-party GBDT framework that reuses secret partitions across weighted aggregation and leaf computation and coordinates split scoring with selection.
+Reusing tree-level statistical encodings and leaf-routing state reduces repeated communication throughout boosting.
+We establish semi-honest security with trusted-dealer preprocessing, exact aggregation and routing, and bounded numerical errors.
+Across two WAN settings, LIFT achieves $21.8$--$26.9\times$ faster online training than the fastest evaluated baseline on the default workload, while its test accuracy stays within 0.91 percentage points of centralized XGBoost on the fixed splits of six datasets.

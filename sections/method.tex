@@ -22,12 +22,12 @@ $\Pi_{\mathsf{Agg}}$ appends one secret branch bit per sample and constructs the
 Their selected splits then enter $\Pi_{\mathsf{Leaf}}$, which aggregates leaves $4$--$7$ and returns their contributions to the corresponding samples.
 The tree-level G/H encoding serves all three stages.
 
-\begin{figure}[!ht]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=\columnwidth]{lift_overview}
-\caption{LIFT's training flow. Ordinary internal layers return to aggregation after each selected split. The final splits feed the leaf protocol, which reuses the parent partition and tree-level G/H.}
+\includegraphics[width=\textwidth]{lift_overview}
+\caption{LIFT overview. (A) Owner-local rules extend the masked path, which combines with fixed bin encodings and tree-level G/H to produce shared histograms. (B) Residual log scoring delivers bounded scores to the GC selector through a fused completion exchange. (C) The final split owners form masked branch bits from their private bins; these combine with the parent partition to produce leaf statistics. The retained routing basis supports local prediction updates after the solved leaf values are opened under masks. The short loop advances internal depths; the outer loop updates predictions and initializes fresh tree-level masks. The selected owner is public and receives its rule privately.}
 \label{fig:lift-overview}
-\end{figure}
+\end{figure*}
 
 \subsection{Weighted Aggregation}
 \label{sec:lift-aggregation}

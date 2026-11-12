@@ -1,9 +1,18 @@
 % !TeX root = ../main.tex
 
 \begin{abstract}
-% TODO: Write the abstract.
+Secure gradient boosting decision tree (GBDT) training allows organizations to learn from vertically partitioned data while protecting their private inputs and intermediate statistics.
+Over wide-area networks, its online cost is driven by repeated transmission of wide statistical payloads and dependent interactions during tree construction.
+We present LIFT, a two-party framework that reduces these costs through secret-partition reuse.
+LIFT encodes each tree's gradients and Hessians once and combines them with incrementally maintained secret paths to construct node histograms using function secret sharing (FSS).
+It reformulates regularized split scores through a bounded residual-log representation and combines score completion with the input exchange of a preprocessed selector.
+At the leaf layer, it retains the routing state across a bounded-error leaf solver and reuses that state to distribute the resulting values to samples.
+We prove simulation-based security against a semi-honest party with trusted-dealer preprocessing, together with exact aggregation and routing and explicit bounds on split-ranking and leaf-value errors.
+On a 100,000-sample synthetic workload across two WAN settings, LIFT achieves online training speedups of $21.8$--$26.9\times$ over the fastest evaluated baseline and reduces the maximum party's send volume by $82.6\%$.
+Across six binary classification datasets on a fixed stratified split, its test accuracy differs from centralized XGBoost by at most $0.91$ percentage points.
+These results show how preserving secret state across training stages makes secure boosting substantially more efficient online.
 \end{abstract}
 
 \begin{IEEEkeywords}
-% TODO: Add the keywords.
+Privacy-preserving machine learning, gradient boosting decision trees, vertical federated learning, function secret sharing, secure two-party computation.
 \end{IEEEkeywords}
