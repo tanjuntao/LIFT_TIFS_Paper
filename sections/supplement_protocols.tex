@@ -27,7 +27,7 @@ Suppressing the statistics-encoding bars, the following expressions reconstruct 
 \end{aligned}
 \label{eq:supp-quadratic-gates}
 \end{equation}
-Every secret term on the right is pre-shared; its coefficient is public online. Parent masks may be reused within this fixed batch, while output masks and independently generated FSS keys are fresh. These are expansions of $\Delta=QG_L-Ga$ and $V=a(Q-a)$, rather than products of candidate fractions.
+Every secret term on the right is pre-shared; its coefficient is public online. Parent masks may be reused within this fixed batch, while output masks and independently generated FSS keys are fresh. The expansions compute $\Delta=QG_L-Ga$ and $V=a(Q-a)$ directly from their shared inputs.
 
 \subsection{The Leaf Routing Basis}
 For a final internal parent, put $m=\mathbf1[q_i=j]$ and $d_j=r^R_{v,j}-r^L_{v,j}$. The vector point function has the nine payload coordinates
@@ -39,7 +39,7 @@ Its point is the existing parent-path mask. Each possible parent and feature own
 $m^R=\hat bm+\omega r^bm=mb$.
 The last three coordinates give
 $r_v^Lm+d_jm^R$, the mask of the sample's selected leaf value.
-Evaluating all coordinates once thus supplies both the statistics correction and the later prediction correction. The retained values are shares of $m,m^R$, and the per-sample summed correction, not a revealed routing matrix.
+Evaluating all coordinates once thus supplies both the statistics correction and the later prediction correction. The retained state consists of shares of $m,m^R$, and the per-sample summed mask correction.
 
 \subsection{Exact Truncation and Signed Decoding}
 \label{sec:supp-truncation}

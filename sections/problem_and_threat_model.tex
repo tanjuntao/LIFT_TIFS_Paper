@@ -11,14 +11,21 @@ The $N$ samples are aligned across parties, and, without loss of generality, $P_
 Each feature owner locally discretizes its columns into bins.
 The parties agree on the bin counts, candidate ordering, initial prediction, and training parameters $T,D,\eta,\lambda$.
 With $B_f$ bins for feature $f$, there are $K=\sum_f(B_f-1)$ candidate boundaries; uniform bin counts give $K=F(B-1)$.
+Actual bin counts and the owner of each candidate are public, while bin assignments and boundary values remain with their feature owner.
 
 The goal of Low-Interaction FSS-Based Training (LIFT) is to jointly train $T$ binary-logistic boosting trees while protecting both parties' data and intermediate statistics.
-Each tree is a fixed-depth full binary tree: the root has depth $0$, all leaves have depth $D$, and each internal node is split.
+Each tree is a fixed-depth full binary tree with $D\ge1$: the root has depth $0$, all leaves have depth $D$, and each internal node is split.
 Thus each tree has $2^D$ leaves and $2^{D+1}-1$ nodes.
+At each internal node, all $K\ge1$ candidate boundaries enter a publicly ordered selection rule, including candidates with an empty child.
+Empty nodes have zero gradient and Hessian totals; positive regularization makes their leaf quotient well defined.
+The fixed tree shape gives all inputs of the same public dimensions the same sequence of protocol calls.
 The numerical training procedure specifies its fixed-point representation, split-ranking rule, and leaf-value approximation; their constructions and guarantees are developed in Section~\ref{sec:method}.
+In particular, statistics precision is chosen from a public sample bound, and the leaf solver uses a public bound on the gradient-to-Hessian ratio.
+These bounds determine the arithmetic domains for the whole workload, including every node in every tree.
 
 Following the distributed model representation used in secure vertical tree learning~\cite{lu2023squirrel,li2025gibbon}, the owner of each selected split is public, whereas its feature and bin boundary are revealed only to that owner.
 Each party retains its own split rules and additive shares of the leaf weights.
+We store the learning-rate-scaled weights $v_j=\eta w_j$, so a tree contributes its selected $v_j$ directly to the prediction score.
 Training prediction scores remain shared throughout boosting, linking one tree to the next without revealing per-sample predictions.
 
 \subsection{Threat Model}
@@ -31,6 +38,7 @@ Communication channels are authenticated and confidential.
 An independent trusted dealer performs input-independent preprocessing, generating FSS keys and correlated material for arithmetic computation and garbled circuits~\cite{boyle2021mixedmode,jiang2024sigbdt}.
 It distributes the appropriate material separately to each party and does not collude with either.
 The dealer uses public parameters and its randomness; private features, labels, and training statistics are supplied only to the online computation.
+Each newly encoded value receives fresh mask material; reusing an encoding means using the same masked representation of an unchanged value.
 
 We adopt simulation-based security~\cite{lindell2017simulation}.
 For either corrupted party, its protocol view must be computationally simulatable from its own input, prescribed output, and public parameters.

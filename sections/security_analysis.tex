@@ -8,13 +8,13 @@ Let $\mathcal F_{\mathsf{LIFT}}$ denote the numerical training functionality spe
 
 \begin{theorem}[Security of LIFT]
 \label{thm:lift-security}
-Assume secure vector FSS for the stated offset-function families, secure arithmetic and representation-conversion subprotocols, and secure preprocessed garbled circuits. With independent key-generation randomness, fresh masks for newly encoded wires, and the input-independent trusted dealer of Section~\ref{sec:threat-model}, $\Pi_{\mathsf{LIFT}}$ securely realizes $\mathcal F_{\mathsf{LIFT}}$ against one statically corrupted semi-honest party.
+Assume secure vector FSS for the stated offset-function families, secure arithmetic and representation-conversion subprotocols, and secure preprocessed garbled circuits. With independent key-generation randomness, one encoding per reused input wire, fresh masks for new wires, and the input-independent trusted dealer of Section~\ref{sec:threat-model}, $\Pi_{\mathsf{LIFT}}$ securely realizes $\mathcal F_{\mathsf{LIFT}}$ against one statically corrupted semi-honest party.
 \end{theorem}
 
 \noindent\emph{Proof sketch.}
-We express aggregation, residual scoring, and leaf computation as masked-wire gates using the FSS preprocessing transformation~\cite{boyle2021mixedmode}. Product-group FSS protects all correlated coordinates of each vector point function jointly. A single simulated encoding is retained for each reused bin, tree-level G/H wire, and path prefix. Secure arithmetic and GC simulators consume the resulting local shares and deliver the prescribed owner-targeted outputs.
+A masked wire is a secret value together with its public masked encoding and the parties' local shares. The proof keeps one such state for each fixed bin, each tree's G/H vector, and each path prefix. The FSS preprocessing transformation~\cite{boyle2021mixedmode} simulates the complete vector key and all of its local evaluations jointly. Secure arithmetic and GC simulators then consume these local shares and produce the prescribed owner-targeted outputs. Reusing a wire means reading this same state; a new path bit or tree receives its own mask.
 
-The leaf forward and reverse computations share one causal offset-function state. Its nine coordinates include the future leaf-mask correction, so the solver and subsequent masked leaf opening are simulated jointly with the retained routing basis. An independent additive splitting of the signed decoder's constant programs the prescribed final model share. The carry DCF makes the last truncation an exact floor, with no public rounding randomness. Induction over internal layers and boosting rounds completes the simulation. The full argument, including share-valued interfaces and output-share programming, is in Section~\ref{supp-sec:supp-security} of the supplementary material.
+The leaf layer connects two computations through the same hidden membership: the forward pass aggregates G/H, and the reverse pass distributes the computed leaf values. Its nine-coordinate key includes both statistics masks and leaf-value masks from preprocessing. Keeping this key and its evaluated routing basis in the simulator's state preserves their correlation across the intervening solver. An independently shared decoder constant programs the prescribed model share, while the carry DCF gives the exact final floor. Induction over depths and trees proves the theorem. Section~\ref{supp-sec:supp-security} of the supplement gives the joint simulation and output-share construction.
 
 \subsection{Correctness Analysis}
 \label{sec:lift-correctness}
@@ -42,8 +42,8 @@ The selected candidate satisfies
 \label{eq:lift-ranking-bound}
 \end{equation}
 After subtracting the common encoding offset, the decoded score error lies in $[-2\varepsilon_q,\varepsilon_q]$; the tournament loses at most $h_{\rm tour}\tau$.
-For $q=8,K=112$, $\alpha>0.988$ on the converted statistics.
-If $R_k=\Delta_k^2/V_k$ on the original statistics and $|R_k-\bar R_k|\le E_k$, then
+For $q=8,K=112$, $\alpha>0.988$ on the converted statistics. Since the child score is a nonnegative candidate-independent term plus a positive multiple of $\bar R_k$, the same multiplicative guarantee holds for the regularized child score on that statistics grid.
+If $R_k=\Delta_k^2/V_k$ on the original statistics and $|R_k-\bar R_k|\le E_k$, set $E_{\max}=\max_k E_k$. Then
 \begin{equation}
 R_{k^\star}\ge\alpha\max_kR_k-\alpha E_{\max}-E_{k^\star}.
 \label{eq:lift-converted-ranking-bound}
@@ -55,4 +55,4 @@ For $c\in[1/2,1)$, $|n|\le\rho c$, and normalization errors $\delta_c,\delta_n$,
 $E_{\rm norm}=(\delta_n+\rho\delta_c)/(1/2-\delta_c)$.
 The reciprocal polynomial satisfies $cP(c)-1=((c-t_k)/t_k)^3$.
 With $\rho=150$, $M=64$, $\delta_c=2\cdot2^{-24}$, $\delta_n=2\cdot2^{-23}$, Q30 coefficients, and $\eta=6554/65536$, normalization, polynomial approximation, coefficient quantization, and final floor together contribute fewer than two Q16 output units relative to $-\eta G/(H+\lambda)$ on the supplied encoded inputs.
-Section~\ref{supp-sec:supp-numerics} of the supplementary material derives these bounds and the statistics-conversion envelope. They specify local numerical guarantees; model-quality experiments assess the resulting ensemble.
+Section~\ref{supp-sec:supp-numerics} of the supplementary material derives these bounds and the statistics-conversion envelope. Together, these results give exact partition propagation and routing, a bounded split-ranking loss, and a bounded leaf-value error for the numerical training procedure.

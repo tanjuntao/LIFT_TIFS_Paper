@@ -51,7 +51,9 @@ where $\mathcal L_t$ is the leaf set.
 
 We write $[x]$ for additive shares over $\mathbb Z_{2^\ell}$, satisfying $[x]_0+[x]_1=x\bmod 2^\ell$.
 Boolean shares reconstruct by XOR; a subscript $\mathsf B$ distinguishes them from arithmetic shares.
-Real values use signed fixed-point encoding with $\ell_f$ fractional bits; arithmetic bounds and truncation points are specified with each protocol.
+Real values use signed fixed-point encoding with $\ell_f$ fractional bits: an integer encoding $x_{\rm raw}$ represents $2^{-\ell_f}x_{\rm raw}$.
+We write Q$s$ for $s$ fractional bits, independently of the ring width $\ell$.
+Equations~\eqref{eq:gradients}--\eqref{eq:prediction-update} define the reference real-valued quantities; the numerical training procedure fixes the Sigmoid table, precision conversions, and rounding rules used to evaluate them.
 
 FSS splits a function into succinct keys for local evaluation~\cite{boyle2015fss}.
 Key generation $(k_0,k_1)\leftarrow\operatorname{Gen}(\varphi)$ produces keys satisfying
@@ -59,7 +61,7 @@ Key generation $(k_0,k_1)\leftarrow\operatorname{Gen}(\varphi)$ produces keys sa
 \operatorname{Eval}(0,k_0,x)+\operatorname{Eval}(1,k_1,x)=\varphi(x).
 \label{eq:fss-correctness}
 \end{equation}
-The sum is in the output group.
+The sum is in the output group; XOR is used for a Boolean output.
 Either key hides the function's private parameters, subject to the public function family and domains.
 A distributed point function (DPF) shares $\beta\mathbf 1[x=\alpha]$, while a distributed comparison function (DCF) shares $\beta\mathbf 1[x<\alpha]$.
 Vector outputs are reconstructed componentwise.

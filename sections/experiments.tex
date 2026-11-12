@@ -6,12 +6,12 @@
 \subsection{Experimental Setup}
 
 \noindent\textbf{Implementation and baselines.}
-We implement LIFT and the secure baselines in C++ and run two parties on separate AMD EPYC servers (9554 and 9754), using eight physical cores per party. We compare with SiGBDT~\cite{jiang2024sigbdt}, Guard-GBDT~\cite{song2025guardgbdt}, and Gibbon~\cite{li2025gibbon}. Our SiGBDT implementation uses parent-minus-left histogram reconstruction and a piecewise approximation of its nonlinear functions. Guard-GBDT retains its gain surrogate and Hessian-indexed leaf lookup. Gibbon uses sequenced encrypted aggregation and a split evaluator adapted to a 64-bit ring, with reciprocal-based scoring at the default workload. A matched FSS implementation shares LIFT's derivative computation and training flow and provides a reference for the component replacements in Section~\ref{sec:lift-exp-ablation}.
+We implement LIFT and the secure baselines in C++ and run two parties on separate AMD EPYC servers (9554 and 9754), using eight physical cores per party. We compare with SiGBDT~\cite{jiang2024sigbdt}, Guard-GBDT~\cite{song2025guardgbdt}, and Gibbon~\cite{li2025gibbon}. Our SiGBDT implementation uses parent-minus-left histogram reconstruction and a piecewise approximation of its nonlinear functions. Guard-GBDT retains its gain surrogate and Hessian-indexed leaf lookup. Gibbon uses sequenced encrypted aggregation and a split evaluator adapted to a 64-bit ring, with reciprocal-based scoring at the default workload. A matched FSS implementation shares LIFT's derivative computation and training flow and provides a reference for the component replacements in Section~\ref{sec:lift-exp-ablation}. This control separates the contributions of the three protocols from the implementation differences among published systems.
 
 \noindent\textbf{Workloads.}
-The parties start from aligned samples, divide the features approximately equally, and assign all labels to one party. The secure methods train full binary trees for the binary logistic objective, with learning rate \(0.1\), \(L_2\) regularization \(\lambda=0.001\), and no row or feature subsampling. We use \(N\) for the number of training rows, \(F\) for the total number of features, \(B\) for the maximum buckets per feature, \(D\) for tree depth with root at zero, and \(T\) for forest size. The default synthetic configuration is \((N,F,B,D,T)=(100{,}000,16,8,4,5)\). Its labels depend on one feature from each owner and their interaction. With eight buckets per feature, the split protocol handles 112 candidate thresholds at each internal node.
+The parties start from aligned samples, divide the features approximately equally, and assign all labels to one party. The secure methods train full binary trees for the binary logistic objective, with learning rate \(0.1\), \(L_2\) regularization \(\lambda=0.001\), and no row or feature subsampling. We use \(N\) for the number of training rows, \(F\) for the total number of features, \(B\) for the maximum bins per feature, \(D\) for tree depth with root at zero, and \(T\) for forest size. The default synthetic configuration is \((N,F,B,D,T)=(100{,}000,16,8,4,5)\). Its labels depend on one feature from each owner and their interaction. With eight bins per feature, the split protocol handles 112 candidate thresholds at each internal node.
 
-For quality, all methods use \((B,D,T)=(8,5,10)\) and the same stratified 80/20 split of each dataset. We place thresholds at quantile positions among distinct training values and reuse them on the test set. Centralized XGBoost~\cite{chen2016xgboost} uses the pre-binned features with its native histogram-based tree growth. The Q16 plaintext reference uses the common full-tree workflow and ordinary scoring, selection, and leaf updates.
+For quality, all methods use \((B,D,T)=(8,5,10)\) and the same stratified 80/20 split of each dataset (seed 2026). We place thresholds at quantile positions among distinct training values and reuse them on the test set. Centralized XGBoost~\cite{chen2016xgboost} uses the pre-binned features with its native histogram-based tree growth. The Q16 plaintext reference uses the common full-tree workflow and ordinary scoring, selection, and leaf updates.
 
 \noindent\textbf{Networks and metrics.}
 We configure WAN-A at 100 Mbit/s and 40 ms RTT and WAN-B at 40 Mbit/s and 80 ms RTT. We report the slower party's online training time for the complete forest divided by \(T\), including input-dependent setup and model output. The reported send volume (TX) is the larger party's total application-layer send volume divided by \(T\). We benchmark with reusable dealer-generated material and account for input-independent preparation separately. Each efficiency entry represents one completed forest. The phase analysis uses the timing party for the complete forest and attributes each phase's TX to the party with the larger total send volume.
@@ -47,15 +47,15 @@ LIFT & \textbf{7.73} & \textbf{13.10} & \textbf{5.17} \\
 \caption{Real workloads with \(T=5\), \(D=5\), and \(B=8\). Entries give WAN-A / WAN-B time (s/tree), followed by TX (MiB/tree) in parentheses.}
 \label{tab:lift-large-efficiency}
 \centering
-\scriptsize
-\setlength{\tabcolsep}{2.8pt}
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
 \begin{tabular}{lrrcrrr}
 \hline
 Dataset & \(N\) & \(F\) & LIFT & SiGBDT & Guard & Gibbon \\
 \hline
-a9a & 26,049 & 123 & 11.07/17.69 (3.51) & & & \\
-skin\_nonskin & 196,045 & 3 & 11.99/20.34 (8.69) & & & \\
-covtype.binary & 464,810 & 54 & 43.97/55.75 (21.66) & & & \\
+a9a & 26,049 & 123 & \shortstack[r]{11.07/17.69\\(3.51)} & & & \\
+skin\_nonskin & 196,045 & 3 & \shortstack[r]{11.99/20.34\\(8.69)} & & & \\
+covtype.binary & 464,810 & 54 & \shortstack[r]{43.97/55.75\\(21.66)} & & & \\
 \hline
 \end{tabular}
 \end{table}
@@ -69,7 +69,7 @@ Moving from WAN-A to WAN-B leaves the payload volume unchanged and increases LIF
 At 50K rows LIFT takes 6.63 and 11.30 s/tree on WAN-A and WAN-B, respectively, and sends 3.21 MiB/tree. Fig.~\ref{fig:lift-sample-scaling} shows the larger sweep from 250K to 1M rows. Send volume grows from 11.08 to 40.58 MiB/tree, a factor of 3.66 as the number of rows quadruples. Time grows by factors of 2.49 and 2.28 on WAN-A and WAN-B, reaching 38.20 and 53.78 s/tree at 1M rows. The public statistics precision adapts to the workload size, as detailed in the supplement. These runs use a fixed 16-feature candidate space and a fixed tree shape.
 
 \noindent\textbf{Real-data training.}
-The three real workloads use the training rows from the quality split and have different sample and feature counts (Table~\ref{tab:lift-large-efficiency}). For example, skin\_nonskin has more than seven times as many training rows as a9a but three features compared with 123. The corresponding WAN-B times are 20.34 and 17.69 s/tree. LIFT trains covtype.binary with 464,810 rows and 54 features in 55.75 s/tree on WAN-B, with 21.66 MiB/tree of send volume. The synthetic sweep controls sample size and tree geometry, while these workloads exercise the joint effects of sample count, feature count, and effective bucket counts.
+The three real workloads use the training rows from the quality split and have different sample and feature counts (Table~\ref{tab:lift-large-efficiency}). For example, skin\_nonskin has more than seven times as many training rows as a9a but three features compared with 123. The corresponding WAN-B times are 20.34 and 17.69 s/tree. LIFT trains covtype.binary with 464,810 rows and 54 features in 55.75 s/tree on WAN-B, with 21.66 MiB/tree of send volume. The synthetic sweep controls sample size and tree geometry, while these workloads exercise the joint effects of sample count, feature count, and effective bin counts.
 
 % Add the cross-method sample-size figure when its baseline series are complete.
 % \includegraphics[width=\columnwidth]{lift_cross_method_scaling.pdf}
@@ -80,25 +80,25 @@ The three real workloads use the training rows from the quality split and have d
 \caption{Test accuracy and ROC-AUC on the first stratified split (seed 2026). All entries are on a 0--100 scale. Q16 denotes the plaintext fixed-point reference.}
 \label{tab:lift-accuracy}
 \centering
-\scriptsize
+\footnotesize
 \setlength{\tabcolsep}{2.7pt}
-\begin{tabular}{llrrrrrr}
+\begin{tabular}{lrrrrrr}
 \hline
-Dataset & Metric & XGB & Q16 & SiGBDT & Guard & Gibbon & LIFT \\
+Dataset (metric) & XGB & Q16 & SiGBDT & Guard & Gibbon & LIFT \\
 \hline
-breast-cancer & Acc. & 94.89 & 94.16 & 95.62 & 94.89 & 94.16 & 95.62 \\
-phishing & Acc. & 93.26 & 93.22 & 93.31 & 91.90 & 93.62 & 93.26 \\
-a9a & AUC & 88.04 & 87.45 & 88.12 & 82.52 & 87.39 & 88.26 \\
-cod-rna & AUC & 94.68 & 93.50 & 94.66 & 92.87 & 92.90 & 95.24 \\
-skin\_nonskin & AUC & 99.49 & 99.52 & 99.49 & 98.82 & 99.31 & 99.50 \\
-covtype.binary & Acc. & 75.37 & & 75.37 & 68.26 & & 74.46 \\
+breast-cancer (Acc.) & 94.89 & 94.16 & 95.62 & 94.89 & 94.16 & 95.62 \\
+phishing (Acc.) & 93.26 & 93.22 & 93.31 & 91.90 & 93.62 & 93.26 \\
+a9a (AUC) & 88.04 & 87.45 & 88.12 & 82.52 & 87.39 & 88.26 \\
+cod-rna (AUC) & 94.68 & 93.50 & 94.66 & 92.87 & 92.90 & 95.24 \\
+skin\_nonskin (AUC) & 99.49 & 99.52 & 99.49 & 98.82 & 99.31 & 99.50 \\
+covtype.binary (Acc.) & 75.37 & & 75.37 & 68.26 & & 74.46 \\
 \hline
 \end{tabular}
 \end{table}
 
-The six binary classification datasets span 683 to 581,012 rows and three to 123 features. Table~\ref{tab:lift-accuracy} reports accuracy for breast-cancer, phishing, and covtype.binary and ROC-AUC for a9a, cod-rna, and skin\_nonskin. Across these six dataset-specific measures, LIFT is within 0.91 percentage points of centralized XGBoost. On cod-rna it attains 95.24\% AUC versus 94.68\% for XGBoost and 94.66\% for SiGBDT. On covtype.binary it attains 74.46\% accuracy, within one point of XGBoost and SiGBDT. The supplementary results report each metric on every measured dataset. For instance, covtype.binary has 82.72\% AUC for LIFT and 82.51\% for XGBoost even though XGBoost has higher accuracy at the fixed threshold.
+The six binary classification datasets span 683 to 581,012 rows and three to 123 features. Table~\ref{tab:lift-accuracy} reports accuracy for breast-cancer, phishing, and covtype.binary and ROC-AUC for a9a, cod-rna, and skin\_nonskin. Across these six dataset-specific measures, the largest absolute difference between LIFT and centralized XGBoost is 0.91 percentage points. On cod-rna it attains 95.24\% AUC versus 94.68\% for XGBoost and 94.66\% for SiGBDT. On covtype.binary, LIFT attains 74.46\% accuracy and 82.72\% AUC; the corresponding XGBoost values are 75.37\% and 82.51\%. Accuracy measures the decision at a fixed threshold, while AUC measures the ordering of prediction scores. Supplementary Table~\ref{supp-tab:supp-quality} reports both metrics and F1 for all six datasets.
 
-The common ten-tree budget controls forest size across methods. The supplementary learning curves track the Q16 plaintext model at 10, 30, and 50 trees on a validation partition inside the training split. On a9a and cod-rna, where the plaintext AUC improves at later checkpoints, the table assesses quality at the same ten-tree operating point across methods.
+The common ten-tree budget compares all methods at the same forest size. Supplementary Fig.~\ref{supp-fig:supp-learning} places that operating point on Q16 plaintext learning curves at 10, 30, and 50 trees. These curves use a validation partition inside the training split, while Table~\ref{tab:lift-accuracy} reports the common ten-tree operating point on the test partition.
 
 \subsection{Microbenchmarks}
 \label{sec:lift-exp-micro}
@@ -111,13 +111,13 @@ The common ten-tree budget controls forest size across methods. The supplementar
 \end{figure*}
 
 \noindent\textbf{Training phases.}
-Fig.~\ref{fig:lift-training-phases} separates derivative computation, weighted aggregation and partition maintenance, split scoring, best-candidate selection, the leaf phase, and initialization and output. On WAN-B, aggregation and partition maintenance take 4.25 s/tree for LIFT, 25.19 s for SiGBDT, 790.58 s for Guard-GBDT, and 186.42 s for Gibbon. For LIFT, the ordinary aggregation layers take 32.4\% of online time. Split scoring and selection together take 4.41 s/tree, and the leaf phase takes 2.06 s/tree. This distribution shows why reducing the cost of the histogram kernel alone would leave substantial work in split selection and at the leaf layer.
+Fig.~\ref{fig:lift-training-phases} separates derivative computation, weighted aggregation and partition maintenance, split scoring, best-candidate selection, the leaf phase, and initialization and output. On WAN-B, aggregation and partition maintenance take 4.25 s/tree for LIFT, 25.19 s for SiGBDT, 790.58 s for Guard-GBDT, and 186.42 s for Gibbon. For LIFT, the ordinary aggregation layers take 32.4\% of online time. Split scoring and selection together take 4.41 s/tree, and the leaf phase takes 2.06 s/tree. Together these three stages account for 81.8\% of LIFT's online time, matching the three protocol boundaries in Section~\ref{sec:method}.
 
 \noindent\textbf{Weighted aggregation.}
-We isolate individual calls on a two-party in-memory link with 100K samples. At an eight-node layer, the LIFT histogram kernel takes 61.93 ms and sends no data after the partition state has been established. The batched FSS histogram takes 1.82 s and sends 6.11 MiB in the same test. Both return exact bucket sums. The root initializes the masked tree-level gradient and Hessian payloads, sending 1.81 MiB. Fig.~\ref{fig:lift-training-phases} accounts for the branch preparation and partition updates in complete training.
+We isolate individual calls on a two-party in-memory link with 100K samples. At an eight-node layer, the LIFT histogram kernel takes 61.93 ms after the partition state has been established, using local evaluation throughout the call. The batched FSS histogram takes 1.82 s and sends 6.11 MiB in the same test. Both return exact bin sums. The root initializes the masked tree-level gradient and Hessian payloads, sending 1.81 MiB. Thus the kernel test exposes the savings from reusing these payloads; Fig.~\ref{fig:lift-training-phases} includes branch preparation and partition updates in the complete aggregation phase.
 
 \noindent\textbf{Split selection.}
-At eight nodes and 112 candidates per node, residual-log scoring sends 51.15 KiB per call versus 378.51 KiB for Newton-reciprocal scoring. Local in-memory time rises from 57.33 to 146.65 ms. In the selection test, the fused circuit uses five collective calls per party, versus six for a standalone circuit and fourteen for the packed FSS tournament. These counts include an emulated final scoring message. The fused circuit sends more bytes than the FSS tournament, while the full protocol's WAN effect includes both scoring and selection.
+At eight nodes and 112 candidates per node, residual-log scoring sends 51.15 KiB per call versus 378.51 KiB for Newton-reciprocal scoring, a \(7.40\times\) reduction. The corresponding in-memory times are 146.65 and 57.33 ms: local FSS evaluation supplies the compact representation sent to selection. The fused circuit uses five collective calls per party, versus six for a standalone circuit and fourteen for the packed FSS tournament, including an emulated final scoring message. The circuit exchanges labels in fewer calls; Section~\ref{sec:lift-exp-ablation} measures the combined scoring-and-selection effect on the WAN links.
 
 \noindent\textbf{Leaf weight and prediction update.}
 Given the parent state and the final splits, LIFT obtains terminal gradient and Hessian sums in 27.78 ms, versus 164.99 ms for gated reduction. Reusing the retained partition for prediction update then takes 0.62 ms versus 31.17 ms for FSS membership selection. The maximum party sends 330 bytes for this update, versus 201,462 bytes for the reference. The supplement gives the per-call boundaries, leaf solver errors, and results across layer widths.
@@ -156,7 +156,7 @@ Full LIFT & \textbf{7.73} & \textbf{13.10} & 5.17 & 5.17 \\
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{parameter_study.pdf}
-\caption{Sensitivity to features, tree depth, buckets per feature, and forest size on WAN-B. Each panel varies one parameter around \(N=100{,}000\), \(F=16\), \(D=4\), \(B=8\), and \(T=5\). Marker shapes distinguish measurement batches.}
+\caption{Sensitivity to features, tree depth, bins per feature, and forest size on WAN-B. Each panel varies one parameter around \(N=100{,}000\), \(F=16\), \(D=4\), \(B=8\), and \(T=5\). Marker shapes distinguish measurement batches.}
 \label{fig:lift-parameter-study}
 \end{figure}
 
@@ -166,14 +166,14 @@ The matched FSS reference uses the same derivative computation, candidate space,
 The replacement materializes node-specific gradients and Hessians by gating them at each split, then constructs histograms with batched FSS. Training takes \(2.36\)--\(2.46\times\) as long and sends \(6.40\times\) as much data as full LIFT. On WAN-B the ordinary aggregation phases account for 16.68 of the 19.16 additional seconds per tree (Fig.~\ref{fig:lift-ablation-phases}). Adapting node-specific values to the leaf protocol also raises the terminal cost, illustrating the benefit of keeping tree-level payloads and secret paths available through the last split.
 
 \noindent\textbf{Split selection.}
-The FSS replacement scores candidates by reciprocals and selects the best with a tournament. On WAN-B, the combined scoring and selection phases rise from 4.41 to 19.11 s/tree. Total time rises by factors of 1.94 and 2.12 on WAN-A and WAN-B despite a roughly 3\% drop in send volume. The benefit of the residual-log representation and fused selector therefore appears principally in latency in this matched comparison.
+The FSS replacement scores candidates by reciprocals and selects the best with a tournament. On WAN-B, LIFT reduces the combined scoring and selection phases from 19.11 to 4.41 s/tree. The resulting training speedups are \(1.94\times\) and \(2.12\times\) on WAN-A and WAN-B. Send volumes are 5.17 and 5.01 MiB/tree for LIFT and the replacement, respectively, locating the benefit in the interaction pattern and scoring representation.
 
 \noindent\textbf{Leaf protocol.}
-The replacement uses separate calls for terminal statistics, leaf weights, and membership-based prediction update. On WAN-B the leaf phase rises from 2.06 to 6.52 s/tree, accounting for 4.46 of the 4.56 additional seconds per tree. The two link settings show total training increases of \(1.31\times\) and \(1.35\times\), respectively. Each replacement measures its contribution with the other two LIFT protocols in place.
+The replacement uses separate calls for terminal statistics, leaf weights, and membership-based prediction update. LIFT reduces the WAN-B leaf phase from 6.52 to 2.06 s/tree, accounting for 4.46 of the 4.56 seconds saved per tree. The resulting training speedups are \(1.31\times\) and \(1.35\times\) on the two links. Each replacement measures one protocol's contribution with the other two LIFT protocols in place.
 
 \subsection{Parameter Study}
 
-\noindent\textbf{Features and buckets.}
+\noindent\textbf{Features and bins.}
 Fig.~\ref{fig:lift-parameter-study} varies one parameter at a time. Increasing \(F\) from 8 to 64 increases the number of candidate thresholds per node from 56 to 448. Online time increases from 12.14 to 18.64 s/tree. Increasing \(B\) from 4 to 32 raises the nominal candidate count from 48 to 496, with time increasing from 14.12 to 25.19 s/tree and TX from 4.63 to 8.23 MiB/tree. These sweeps exercise both the candidate work and the shared training operations amortized over those candidates.
 
 \noindent\textbf{Depth and forest size.}
@@ -181,4 +181,4 @@ At depths 5 and 6, doubling the number of leaves from 32 to 64 increases time fr
 
 \subsection{Preprocessing Costs}
 
-LIFT trades input-independent preparation and memory for lower online latency. We measure preparation with reusable compact material, including validation, loading, public-domain expansion, and synchronization before training. Across the 250K to 1M synthetic configurations, compact material for aggregation and the leaf protocol grows from 9.74 to 38.92 GiB per party. Peak process resident memory grows from 61.30 to 243.36 GiB. At one million rows, preparation takes 1,311 s on WAN-A and 1,319 s on WAN-B for the five-tree forest, compared with 191 and 269 s of online training, respectively. In the \(T\) sweep, doubling forest size from 10 to 20 trees nearly doubles preparation from 286 to 568 s even as per-tree online time stays nearly constant. The supplement reports the individual preparation and memory measurements and lists fresh material costs separately.
+LIFT trades input-independent preparation and memory for lower online latency. We measure preparation with reusable compact material, including validation, loading, public-domain expansion, and synchronization before training. Across the 250K to 1M synthetic configurations, compact material for aggregation and the leaf protocol grows from 9.74 to 38.92 GiB per party. Peak process resident memory grows from 61.30 to 243.36 GiB. At one million rows, preparation takes 1,311 s on WAN-A and 1,319 s on WAN-B for the five-tree forest, compared with 191 and 269 s of online training, respectively. In the \(T\) sweep, doubling forest size from 10 to 20 trees nearly doubles preparation from 286 to 568 s even as per-tree online time stays nearly constant. Supplementary Table~\ref{supp-tab:supp-preparation} reports preparation and memory for each workload.

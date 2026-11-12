@@ -31,7 +31,9 @@ data/                           # 绘图数据与绘图代码
   README.md
 ```
 
-Preliminaries、Problem Formulation、The LIFT Framework、Security and Correctness 和 Related Work 已写入英文初稿。Performance Evaluation 和 Additional Experiments 已按大纲展开，绘图数据和复现命令见 data/README.md。补充材料还包含构造、联合安全证明和数值推导。Introduction 和 Conclusion 等待后续撰写。章节顺序遵循研究写作大纲，Introduction 的完整正文最后撰写。当前工作标题为 `LIFT: Low-Interaction FSS-Based Training of GBDTs via Secret-Partition Reuse`，标题与作者信息统一在 `sections/frontmatter.tex` 中维护。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
+Preliminaries、Problem Formulation、The LIFT Framework、Security and Correctness 和 Related Work 已写入英文初稿。Performance Evaluation 和 Additional Experiments 已按大纲展开，绘图数据和复现命令见 data/README.md。补充材料还包含构造、联合安全证明和数值推导。摘要、Introduction 和 Conclusion 继续留空，待完成的实验结果保留空白占位。章节顺序遵循研究写作大纲，Introduction 的完整正文最后撰写。当前工作标题为 `LIFT: Low-Interaction FSS-Based Training of GBDTs via Secret-Partition Reuse`，标题与作者信息统一在 `sections/frontmatter.tex` 中维护。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
+
+2026-11-12 全文审校补充了协议输入输出、两层树示例、分区聚合伪代码、公开数值范围检查及归一化误差推导，并统一了实际桶数与 FSS 补齐域、学习率缩放和掩码记号。实验按既有数值和比较方式统一报告在线时间。该轮正文编译为 11 页，补充材料为 5 页；正文后续为摘要、Introduction 和 Conclusion 预留篇幅。审校记录与验证结果位于 `ppml_engine/research/paper_planning/20261112_full_review/`。
 
 ## 图片与绘图材料
 
