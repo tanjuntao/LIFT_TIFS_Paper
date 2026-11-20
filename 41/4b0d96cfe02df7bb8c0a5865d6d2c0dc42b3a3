@@ -1,0 +1,14 @@
+sections/intro.tex
+  h_5b24cea67ea23c 14-17,24,28-37,67-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "414b0d96cfe02df7bb8c0a5865d6d2c0dc42b3a3",
+  "prompts": {},
+  "humans": {
+    "h_5b24cea67ea23c": {
+      "author": "tanjuntao <iamtanjuntao@gmail.com>"
+    }
+  }
+}
