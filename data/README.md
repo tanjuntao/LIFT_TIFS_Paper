@@ -1,10 +1,10 @@
 # 绘图数据与代码
 
-从论文项目根目录运行下列脚本。实验图使用 Python 3 和 Matplotlib，从同目录读取 CSV，并把矢量 PDF 写入项目的 `figures/`。Overview 脚本生成可编辑 draw.io 和 TikZ 源文件，原生 PDF 导出方式见 `figures/README.md`。
+从论文项目根目录运行下列脚本。实验图使用 Python 3 和 Matplotlib，从同目录读取 CSV，并把矢量 PDF 写入项目的 `figures/`。当前 Overview 直接从 `figures/lift-overview-v4.drawio` 导出，命令见 `figures/README.md`。
 
 | 图 | 脚本 | 数据 |
 | --- | --- | --- |
-| LIFT overview | `draw_lift_overview.py` | `sections/method.tex` 中的协议依赖 |
+| LIFT overview（旧版） | `draw_lift_overview.py` | `sections/method.tex` 中的协议依赖 |
 | 双 WAN 整训阶段、WAN-B 消融阶段 | `plot_training_phases.py` | `training_phases.csv`、`ablation_phases.csv` |
 | 合成样本规模 | `plot_sample_scaling.py` | `sample_scaling.csv` |
 | WAN-B 单参数扫描 | `plot_parameter_study.py` | `parameter_study.csv` |

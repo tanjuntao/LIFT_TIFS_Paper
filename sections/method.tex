@@ -6,26 +6,26 @@
 \subsection{Overview}
 \label{sec:lift-overview}
 
-LIFT reuses the secret sample partition throughout a boosting tree.
-The gradients $\mathbf g$ and Hessians $\mathbf h$ are fixed within this tree; the changing quantity is the assignment of samples to nodes.
-LIFT protects the original G/H once and represents each subsequent partition by a compact secret path.
-Histograms then combine this path with the same original statistics at every depth.
-The same partition information subsequently connects leaf statistics to prediction updates.
+LIFT opens masked encodings of the per-sample gradients $\mathbf g$ and Hessians $\mathbf h$ once per tree and reuses them for histogram and leaf aggregation.
+The masked bin encodings are fixed across trees.
+The root has heap index $1$ at depth $0$, and node $j$ has children $2j$ and $2j+1$.
+Depth $d$ has width $W_d=2^d$, and the tree has $L=2^D$ leaves.
 
-Figure~\ref{fig:lift-overview} shows the three protocols.
-$\Pi_{\mathsf{Agg}}$ maintains the partition and constructs histograms; $\Pi_{\mathsf{BestSplit}}$ scores candidates and selects a split; $\Pi_{\mathsf{Leaf}}$ applies the final splits, computes leaf values, and updates sample scores.
-The last protocol retains its routing basis across the nonlinear leaf solver, joining the two directions of leaf computation.
-Throughout, nodes have heap indices: the root is $1$, and node $j$ has children $2j$ and $2j+1$.
-Depth $d$ has width $W_d=2^d$, and $L=2^D$ is the leaf count.
-For example, a depth-$2$ tree first aggregates at the root and selects its split.
-$\Pi_{\mathsf{Agg}}$ appends one secret branch bit per sample and constructs the histograms of nodes $2$ and $3$.
-Their selected splits then enter $\Pi_{\mathsf{Leaf}}$, which aggregates leaves $4$--$7$ and returns their contributions to the corresponding samples.
-The tree-level G/H encoding serves all three stages.
+At each internal depth, $\Pi_{\mathsf{Agg}}$ evaluates joint point queries on the masked paths and bins and combines the outputs with the tree-level masked G/H to construct shared histograms (Fig.~\ref{fig:lift-overview}(A)).
+
+$\Pi_{\mathsf{BestSplit}}$ derives left and right G/H from these histograms and computes one shared residual-log score per candidate (Fig.~\ref{fig:lift-overview}(B)).
+One exchange completes scoring and carries the masked inputs to the 32-bit garbled-circuit tournament.
+The winning owner is public and receives the selected rule privately.
+For $d<D-1$, each winning owner applies its rule locally, and the parties jointly derive and append one masked branch bit per sample, as in $\mathtt{01}\to\mathtt{010}$.
+
+At $d=D-1$, $\Pi_{\mathsf{Leaf}}$ combines the final parent partition and the owners' masked branch bits with the same tree-level masked G/H to aggregate leaf statistics (Fig.~\ref{fig:lift-overview}(C)).
+The forward pass retains secret routing state, which prediction update combines with the masked leaf values from the solver to obtain shared increments.
+The updated score shares feed the next tree, which recomputes G/H and uses fresh masks for G/H and the path.
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=\textwidth]{lift_overview}
-\caption{LIFT overview. (A) Owner-local rules extend the masked path, which combines with fixed bin encodings and tree-level G/H to produce shared histograms. (B) Residual log scoring delivers bounded scores to the GC selector through a fused completion exchange. (C) The final split owners form masked branch bits from their private bins; these combine with the parent partition to produce leaf statistics. The retained routing basis supports local prediction updates after the solved leaf values are opened under masks. The short loop advances internal depths; the outer loop updates predictions and initializes fresh tree-level masks. The selected owner is public and receives its rule privately.}
+\includegraphics[width=\textwidth]{lift_overview.pdf}
+\caption{LIFT data flow within one boosting tree. (A) Histogram construction combines a joint path-and-bin query with tree-level masked G/H. (B) The fused scoring-completion exchange carries masked inputs to the 32-bit GC tournament. (C) Prediction update combines masked leaf values with the secret routing state retained during forward aggregation. Dashed teal arrows indicate state reuse. The internal-depth return extends the masked path, and the right-hand output carries updated score shares to the next tree.}
 \label{fig:lift-overview}
 \end{figure*}
 
@@ -321,10 +321,10 @@ The parent paths and private branches therefore serve both directions across the
 \subsection{Putting Everything Together}
 \label{sec:lift-composition}
 
-Algorithm~\ref{alg:lift-training} composes the protocols.
-Shared histograms feed split selection; ordinary splits return to aggregation, and final splits enter the leaf protocol.
-Its shared increments update the scores used by the next tree's derivative computation.
-Each new tree refreshes its G/H and path masks, while the unchanged private-bin encoding is reused.
+Algorithm~\ref{alg:lift-training} follows the data flow in Fig.~\ref{fig:lift-overview}.
+For $d<D-1$, the selected rules advance the partition at the start of the next histogram call.
+The rules selected at $d=D-1$ enter the leaf protocol, whose shared increments are added to $[\mathbf z^{(t-1)}]$ to form $[\mathbf z^{(t)}]$.
+The next tree computes its derivatives from these updated score shares, refreshes the G/H and path masks, and reuses the masked bin encodings.
 
 \begin{algorithm}[!t]
 \caption{Secure GBDT Training ($\Pi_{\mathsf{LIFT}}$)}
