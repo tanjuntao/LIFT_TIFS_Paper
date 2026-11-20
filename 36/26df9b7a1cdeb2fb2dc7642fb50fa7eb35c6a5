@@ -1,0 +1,20 @@
+.gitignore
+  s_0cfe83f6b8a053::t_4d25a758882f76 57-58
+  s_0cfe83f6b8a053::t_961700cbc618d1 5-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "3626df9b7a1cdeb2fb2dc7642fb50fa7eb35c6a5",
+  "prompts": {},
+  "sessions": {
+    "s_0cfe83f6b8a053": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f7ad-2fe3-7763-b08f-9708939302c5",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "tanjuntao <iamtanjuntao@gmail.com>"
+    }
+  }
+}
