@@ -1,0 +1,21 @@
+operation,implementation,layer_nodes,leaves,local_time_ms,max_party_tx_kib
+histogram,Batched FSS,1,,293.77,2348.98
+histogram,Batched FSS,2,,245.53,1567.73
+histogram,Batched FSS,4,,488.34,3130.76
+histogram,Batched FSS,8,,1818.60,6256.81
+histogram,LIFT,1,,35.87,1855.72
+histogram,LIFT,2,,17.86,0
+histogram,LIFT,4,,31.11,0
+histogram,LIFT,8,,61.93,0
+scoring,Newton reciprocal,1,,8.78,47.38
+scoring,Newton reciprocal,2,,14.76,94.69
+scoring,Newton reciprocal,4,,28.70,189.29
+scoring,Newton reciprocal,8,,57.33,378.51
+scoring,LIFT residual-log,1,,21.87,6.63
+scoring,LIFT residual-log,2,,37.87,12.99
+scoring,LIFT residual-log,4,,72.85,25.71
+scoring,LIFT residual-log,8,,146.65,51.15
+terminal_statistics,Gated reduction,,16,164.99,12551.38
+terminal_statistics,LIFT,,16,27.78,97.92
+prediction_update,FSS membership,,16,31.17,196.74
+prediction_update,LIFT,,16,0.62,0.32

@@ -41,6 +41,8 @@ Overview 图在 commit `ea9a641` 之后重绘为通栏机制图，采用可编�
 
 方法节现包含四个算法：Weighted Aggregation、Split Selection、Leaf Weight Computation and Prediction Update、Secure GBDT Training。所有算法在开头统一列出 Input / Output；两个新增协议算法突出评分完成与 GC 输入的联合交换，以及跨叶值求解器保留路由状态的顺序。该轮以 commit `8ee2a5e` 为基线，正文 13 页、补充材料 5 页，记录位于 `ppml_engine/research/paper_planning/20261112_algorithm_blocks/`。
 
+2026-11-12 内容扩充增加了 Introduction 中树级统计与秘密分区的直观解释，将质量主表扩为六个数据集的 Accuracy / ROC-AUC 双指标表，并新增四面板协议微基准图。图的数据、单调用边界与复现脚本见 `data/README.md`。该轮正文为 13 页（含参考文献），补充材料为 5 页；跨方法规模比较在实验章节保留注释模板，待基线结果完成后替换现有规模图。正文当前已接近 13 页预算，后续新增图表需要结合现有图表布局安排。构建、数值核对与页面检查记录位于 `ppml_engine/research/paper_planning/20261112_content_expansion/`。
+
 ## 图片与绘图材料
 
 论文中使用的图片统一放进 `figures/`。主文件已设置 `\graphicspath{{figures/}}`，章节中可直接写 `\includegraphics[width=\linewidth]{图片文件名}`。

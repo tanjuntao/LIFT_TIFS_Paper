@@ -22,3 +22,7 @@ drawio --disable-update --theme light -x -f pdf -e --crop -b 8 \
 ```
 
 如使用便携版，将 `drawio` 替换为应用内的可执行文件路径。`data/draw_lift_overview.py` 对应旧版 `lift_overview.drawio` 和 `lift_overview.tex`。图中全部元素均为自建矢量对象，无外部图标素材。
+
+## 协议微基准图
+
+`lift_microbenchmarks.pdf` 是正文通栏四面板图，由 `data/plot_microbenchmarks.py` 读取 `data/microbenchmarks.csv` 生成，`lift_microbenchmarks.png` 为预览。四个面板分别展示聚合本地耗时、聚合发送量、评分发送量，以及终端统计和预测回填发送量。图使用嵌入字体的矢量 PDF；聚合发送量保留真实零值，叶子层发送量采用对数轴与数值标注。测量边界及来源见 `data/README.md`。

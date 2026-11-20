@@ -71,34 +71,52 @@ At 50K rows LIFT takes 6.63 and 11.30 s/tree on WAN-A and WAN-B, respectively, a
 \noindent\textbf{Real-data training.}
 The three real workloads use the training rows from the quality split and have different sample and feature counts (Table~\ref{tab:lift-large-efficiency}). For example, skin\_nonskin has more than seven times as many training rows as a9a but three features compared with 123. The corresponding WAN-B times are 20.34 and 17.69 s/tree. LIFT trains covtype.binary with 464,810 rows and 54 features in 55.75 s/tree on WAN-B, with 21.66 MiB/tree of send volume. The synthetic sweep controls sample size and tree geometry, while these workloads exercise the joint effects of sample count, feature count, and effective bin counts.
 
-% Add the cross-method sample-size figure when its baseline series are complete.
-% \includegraphics[width=\columnwidth]{lift_cross_method_scaling.pdf}
+% Reserved: replace the LIFT-only sample-scaling figure above with a
+% full-width cross-method comparison once the baseline series are complete.
+% Use matched workload parameters and timing boundaries for every series.
+% Panels: WAN-A and WAN-B online time; retain the measured TX comparison.
+% \begin{figure*}[!t]
+% \centering
+% \includegraphics[width=\textwidth]{lift_cross_method_scaling.pdf}
+% \caption{Cross-method sample scaling under WAN-A and WAN-B.}
+% \label{fig:lift-cross-method-scaling}
+% \end{figure*}
 
 \subsection{Accuracy Evaluation}
 
-\begin{table}[!t]
-\caption{Test accuracy and ROC-AUC on the first stratified split (seed 2026). All entries are on a 0--100 scale. Q16 denotes the plaintext fixed-point reference.}
+\begin{table*}[!t]
+\caption{Test accuracy and ROC-AUC on the first stratified split (seed 2026), both on a 0--100 scale. All methods use the same ten-tree budget. Q16 denotes the plaintext fixed-point reference; blank entries await completion.}
 \label{tab:lift-accuracy}
 \centering
 \footnotesize
-\setlength{\tabcolsep}{2.7pt}
-\begin{tabular}{lrrrrrr}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr}
 \hline
-Dataset (metric) & XGB & Q16 & SiGBDT & Guard & Gibbon & LIFT \\
+Dataset & Metric & XGBoost & Q16 & SiGBDT & Guard-GBDT & Gibbon & LIFT \\
 \hline
-breast-cancer (Acc.) & 94.89 & 94.16 & 95.62 & 94.89 & 94.16 & 95.62 \\
-phishing (Acc.) & 93.26 & 93.22 & 93.31 & 91.90 & 93.62 & 93.26 \\
-a9a (AUC) & 88.04 & 87.45 & 88.12 & 82.52 & 87.39 & 88.26 \\
-cod-rna (AUC) & 94.68 & 93.50 & 94.66 & 92.87 & 92.90 & 95.24 \\
-skin\_nonskin (AUC) & 99.49 & 99.52 & 99.49 & 98.82 & 99.31 & 99.50 \\
-covtype.binary (Acc.) & 75.37 & & 75.37 & 68.26 & & 74.46 \\
+breast-cancer & Accuracy & 94.89 & 94.16 & 95.62 & 94.89 & 94.16 & 95.62 \\
+ & ROC-AUC & 97.82 & 99.20 & 98.64 & 99.46 & 99.38 & 99.38 \\
 \hline
-\end{tabular}
-\end{table}
+phishing & Accuracy & 93.26 & 93.22 & 93.31 & 91.90 & 93.62 & 93.26 \\
+ & ROC-AUC & 98.11 & 97.97 & 98.10 & 96.68 & 97.99 & 98.25 \\
+\hline
+a9a & Accuracy & 81.97 & 81.63 & 82.19 & 78.22 & 81.45 & 81.96 \\
+ & ROC-AUC & 88.04 & 87.45 & 88.12 & 82.52 & 87.39 & 88.26 \\
+\hline
+cod-rna & Accuracy & 88.22 & 86.84 & 88.38 & 87.65 & 87.75 & 88.70 \\
+ & ROC-AUC & 94.68 & 93.50 & 94.66 & 92.87 & 92.90 & 95.24 \\
+\hline
+skin\_nonskin & Accuracy & 98.77 & 98.32 & 98.74 & 93.83 & 97.24 & 99.01 \\
+ & ROC-AUC & 99.49 & 99.52 & 99.49 & 98.82 & 99.31 & 99.50 \\
+\hline
+covtype.binary & Accuracy & 75.37 &  & 75.37 & 68.26 &  & 74.46 \\
+ & ROC-AUC & 82.51 &  & 82.69 & 75.63 &  & 82.72 \\
+\hline
+\end{tabular*}
+\end{table*}
 
-The six binary classification datasets span 683 to 581,012 rows and three to 123 features. Table~\ref{tab:lift-accuracy} reports accuracy for breast-cancer, phishing, and covtype.binary and ROC-AUC for a9a, cod-rna, and skin\_nonskin. Across these six dataset-specific measures, the largest absolute difference between LIFT and centralized XGBoost is 0.91 percentage points. On cod-rna it attains 95.24\% AUC versus 94.68\% for XGBoost and 94.66\% for SiGBDT. On covtype.binary, LIFT attains 74.46\% accuracy and 82.72\% AUC; the corresponding XGBoost values are 75.37\% and 82.51\%. Accuracy measures the decision at a fixed threshold, while AUC measures the ordering of prediction scores. Supplementary Table~\ref{supp-tab:supp-quality} reports both metrics and F1 for all six datasets.
+The six binary classification datasets span 683 to 581,012 rows and three to 123 features. Table~\ref{tab:lift-accuracy} reports both accuracy and ROC-AUC for every dataset. Across the six datasets, the largest absolute accuracy difference between LIFT and centralized XGBoost is 0.91 percentage points. LIFT attains an AUC at least as high as XGBoost on each dataset in this split, with differences ranging from 0.01 to 1.56 percentage points. On cod-rna it attains 95.24\% AUC versus 94.68\% for XGBoost and 94.66\% for SiGBDT. On covtype.binary, LIFT attains 74.46\% accuracy and 82.72\% AUC; the corresponding XGBoost values are 75.37\% and 82.51\%. Accuracy measures the decision at a fixed threshold, while AUC measures the ordering of prediction scores. Supplementary Table~\ref{supp-tab:supp-quality} reports both metrics and F1 for all six datasets.
 
-The common ten-tree budget compares all methods at the same forest size. Supplementary Fig.~\ref{supp-fig:supp-learning} places that operating point on Q16 plaintext learning curves at 10, 30, and 50 trees. These curves use a validation partition inside the training split, while Table~\ref{tab:lift-accuracy} reports the common ten-tree operating point on the test partition.
+Supplementary Fig.~\ref{supp-fig:supp-learning} places the ten-tree operating point on Q16 plaintext learning curves at 10, 30, and 50 trees. These curves use a validation partition inside the training split, while Table~\ref{tab:lift-accuracy} reports test-set results.
 
 \subsection{Microbenchmarks}
 \label{sec:lift-exp-micro}
@@ -113,14 +131,21 @@ The common ten-tree budget compares all methods at the same forest size. Supplem
 \noindent\textbf{Training phases.}
 Fig.~\ref{fig:lift-training-phases} separates derivative computation, weighted aggregation and partition maintenance, split scoring, best-candidate selection, the leaf phase, and initialization and output. On WAN-B, aggregation and partition maintenance take 4.25 s/tree for LIFT, 25.19 s for SiGBDT, 790.58 s for Guard-GBDT, and 186.42 s for Gibbon. For LIFT, the ordinary aggregation layers take 32.4\% of online time. Split scoring and selection together take 4.41 s/tree, and the leaf phase takes 2.06 s/tree. Together these three stages account for 81.8\% of LIFT's online time, matching the three protocol boundaries in Section~\ref{sec:method}.
 
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{lift_microbenchmarks.pdf}
+\caption{Isolated protocol calls on a two-party in-memory link with 100K samples. (a)--(b) Histogram time and maximum-party send volume by layer width; the one-node call initializes the tree-level payloads, and subsequent calls use an established partition. (c) Split-scoring send volume with 112 candidates per node. (d) Send volume for terminal statistics and prediction update at 16 leaves. Full partition-maintenance and WAN costs are included in Fig.~\ref{fig:lift-training-phases} and Table~\ref{tab:lift-ablation}.}
+\label{fig:lift-microbenchmarks}
+\end{figure*}
+
 \noindent\textbf{Weighted aggregation.}
-We isolate individual calls on a two-party in-memory link with 100K samples. At an eight-node layer, the LIFT histogram kernel takes 61.93 ms after the partition state has been established, using local evaluation throughout the call. The batched FSS histogram takes 1.82 s and sends 6.11 MiB in the same test. Both return exact bin sums. The root initializes the masked tree-level gradient and Hessian payloads, sending 1.81 MiB. Thus the kernel test exposes the savings from reusing these payloads; Fig.~\ref{fig:lift-training-phases} includes branch preparation and partition updates in the complete aggregation phase.
+Fig.~\ref{fig:lift-microbenchmarks} isolates individual calls on a two-party in-memory link with 100K samples. At an eight-node layer, the LIFT histogram kernel takes 61.93 ms after the partition state has been established, using local evaluation throughout the call. The batched FSS histogram takes 1.82 s and sends 6.11 MiB in the same test. Both return exact bin sums. As the layer widens from two to eight nodes, LIFT's local histogram time increases from 17.86 to 61.93 ms, while these calls reuse the tree-level encoding without further payload exchange (Fig.~\ref{fig:lift-microbenchmarks}(a)--(b)). The root initializes the masked tree-level gradient and Hessian payloads, sending 1.81 MiB. Thus the kernel test exposes the savings from reusing these payloads; Fig.~\ref{fig:lift-training-phases} includes branch preparation and partition updates in the complete aggregation phase.
 
 \noindent\textbf{Split selection.}
-At eight nodes and 112 candidates per node, residual-log scoring sends 51.15 KiB per call versus 378.51 KiB for Newton-reciprocal scoring, a \(7.40\times\) reduction. The corresponding in-memory times are 146.65 and 57.33 ms: local FSS evaluation supplies the compact representation sent to selection. The fused circuit uses five collective calls per party, versus six for a standalone circuit and fourteen for the packed FSS tournament, including an emulated final scoring message. The circuit exchanges labels in fewer calls; Section~\ref{sec:lift-exp-ablation} measures the combined scoring-and-selection effect on the WAN links.
+At eight nodes and 112 candidates per node, residual-log scoring sends 51.15 KiB per call versus 378.51 KiB for Newton-reciprocal scoring, a \(7.40\times\) reduction. The send-volume difference persists across the measured layer widths (Fig.~\ref{fig:lift-microbenchmarks}(c)). The corresponding in-memory times at eight nodes are 146.65 and 57.33 ms: local FSS evaluation supplies the compact representation sent to selection. The fused circuit uses five collective calls per party, versus six for a standalone circuit and fourteen for the packed FSS tournament, including an emulated final scoring message. The circuit exchanges labels in fewer calls; Section~\ref{sec:lift-exp-ablation} measures the combined scoring-and-selection effect on the WAN links.
 
 \noindent\textbf{Leaf weight and prediction update.}
-Given the parent state and the final splits, LIFT obtains terminal gradient and Hessian sums in 27.78 ms, versus 164.99 ms for gated reduction. Reusing the retained partition for prediction update then takes 0.62 ms versus 31.17 ms for FSS membership selection. The maximum party sends 330 bytes for this update, versus 201,462 bytes for the reference. The supplement gives the per-call boundaries, leaf solver errors, and results across layer widths.
+Given the parent state and the final splits, LIFT obtains terminal gradient and Hessian sums in 27.78 ms, versus 164.99 ms for gated reduction. Reusing the retained partition for prediction update then takes 0.62 ms versus 31.17 ms for FSS membership selection. The maximum party sends 330 bytes for this update, versus 201,462 bytes for the reference. Fig.~\ref{fig:lift-microbenchmarks}(d) pairs these two routing operations: terminal statistics send 97.92 KiB versus 12,551.38 KiB for gated reduction, and prediction update reuses the retained assignment to return the solved values. The supplement gives the per-call boundaries, leaf solver errors, and results across layer widths.
 
 \subsection{Ablation Study}
 \label{sec:lift-exp-ablation}
