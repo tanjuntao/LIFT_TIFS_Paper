@@ -2,6 +2,11 @@ New_IEEEtran_how-to.tex
 fig1.png
 .local-tools/
 *.DS_Store
+*.pdf
+*.png
+*.jpg
+*.jpeg
+
 
 
 # LaTeX intermediate files, regardless of the document name or directory.
@@ -49,3 +54,5 @@ fig1.png
 # Local Overleaf MCP runtime and login session.
 /.local-tools/overleaf-mcp-rt/
 
+# LIFT figure layout references.
+/figures/lift-protocol-references/
