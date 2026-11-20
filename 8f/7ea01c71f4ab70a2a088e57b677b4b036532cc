@@ -1,0 +1,25 @@
+sections/method.tex
+  s_0cfe83f6b8a053::t_8dea76c3545953 9-23,27-28,324-327
+data/README.md
+  s_0cfe83f6b8a053::t_8dea76c3545953 3,7
+figures/README.md
+  s_0cfe83f6b8a053::t_8dea76c3545953 13,15,17,21,24
+figures/lift-overview-v4.drawio
+  s_0cfe83f6b8a053::t_d70e910508294d 1-630
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "8f7ea01c71f4ab70a2a088e57b677b4b036532cc",
+  "prompts": {},
+  "sessions": {
+    "s_0cfe83f6b8a053": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f7ad-2fe3-7763-b08f-9708939302c5",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "tanjuntao <iamtanjuntao@gmail.com>"
+    }
+  }
+}
