@@ -3,45 +3,58 @@
 \section{Problem Formulation}
 \label{sec:problem-formulation}
 
+\begin{table}[!t]
+\centering
+\caption{Frequently Used Notation.}
+\label{tab:notation}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$P_0,P_1,\mathcal D$ & Label party $P_0$, feature party $P_1$, dealer $\mathcal D$ \\
+$\kappa,\ell,\ell_f$ & Security parameter, ring width, fractional bits \\
+$N,F_p,F$ & Aligned samples; features of $P_p$; $F=F_0+F_1$ \\
+$B_f,k_f,K$ & Bins of feature $f$; $k_f=\lceil\log_2 B_f\rceil$; $K=\sum_f(B_f{-}1)$ \\
+$T,D,L,\eta,\lambda$ & Trees, depth ($D\ge1$), $L=2^D$, learning rate, $L_2$ reg. \\
+$b_{i,f},q_{i,d}$ & Sample $i$'s 0-based bin and $d$-bit depth-$d$ node slot \\
+$m_{j,i},a^{(p)}_{j,i}$ & Membership $\mathbf 1[q_{i,d}=j]$; $P_p$'s private ancestor factor \\
+$g_i,h_i,G_j,H_j$ & Sample G/H; node totals ($G_j^{f,b},H_j^{f,b}$ histograms) \\
+$[x],[x]_{\mathsf B},\hat x$ & Arithmetic share ($\mathbb Z_{2^\ell}$), Boolean share, masked open \\
+$\Delta_{j,k},V_{j,k},Q_j$ & Residual contrast, denom.\ product, $Q_j=H_j+2\lambda$ \\
+$s_{j,k},\ell_s,\tilde s_p$ & Residual-log score, selector width, masked GC share \\
+$\gamma_{j,i},\omega_{j,i},[R_i]$ & Right-branch bit $1{-}c_{j,i}$; $1{-}2\hat\gamma_{j,i}$; leaf-mask term \\
+$w_j,v_j,\ell',h$ & Leaf weight, $v_j{=}\eta w_j$, wide ring $\mathbb Z_{2^{\ell'}}$, floor shift \\
+$\rho,\mu,M$ & Ratio bound $|g_i|{\le}\rho h_i$, norm.\ power of 2, segments \\
+$f_{\mathrm{stat}},f_{\log},q_{\log}$ & Split-stats precision, log precision, $2^{q_{\log}}$-interval grid \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{System Model}
 \label{sec:system-model}
 
-Two parties $P_0$ and $P_1$ hold vertically partitioned data $X=X_0\Vert X_1\in\mathbb R^{N\times F}$, where $P_a$ owns $F_a$ feature columns and $F_0+F_1=F$.
-The $N$ samples are aligned across parties, and, without loss of generality, $P_0$ holds the label vector $\mathbf y$.
-Each feature owner locally discretizes its columns into bins.
-The parties agree on the bin counts, candidate ordering, initial prediction, and training parameters $T,D,\eta,\lambda$.
-With $B_f$ bins for feature $f$, there are $K=\sum_f(B_f-1)$ candidate boundaries; uniform bin counts give $K=F(B-1)$.
-Actual bin counts and the owner of each candidate are public, while bin assignments and boundary values remain with their feature owner.
+LIFT operates in the two-party preprocessing model with three entities: an active party $P_0$ holding features $X_0\in\mathbb R^{N\times F_0}$ and binary labels $\mathbf y\in\{0,1\}^N$, a passive party $P_1$ holding features $X_1\in\mathbb R^{N\times F_1}$ ($X=X_0\Vert X_1$, $F_0+F_1=F$), and an input-independent trusted dealer $\mathcal D$.
+Execution proceeds in two phases: an \emph{offline preprocessing phase}, where $\mathcal D$ generates and distributes correlated cryptographic material using only public parameters, followed by an \emph{online training phase}, where $P_0$ and $P_1$ interactively train the forest over their private data.
+The $N$ sample identifiers are assumed aligned beforehand (e.g., via standard private set intersection).
 
-The goal of Low-Interaction FSS-Based Training (LIFT) is to jointly train $T$ binary-logistic boosting trees while protecting both parties' data and intermediate statistics.
-Each tree is a fixed-depth full binary tree with $D\ge1$: the root has depth $0$, all leaves have depth $D$, and each internal node is split.
-Thus each tree has $2^D$ leaves and $2^{D+1}-1$ nodes.
-At each internal node, all $K\ge1$ candidate boundaries enter a publicly ordered selection rule, including candidates with an empty child.
-Empty nodes have zero gradient and Hessian totals; positive regularization makes their leaf quotient well defined.
-The fixed tree shape gives all inputs of the same public dimensions the same sequence of protocol calls.
-The numerical training procedure specifies its fixed-point representation, split-ranking rule, and leaf-value approximation; their constructions and guarantees are developed in Section~\ref{sec:method}.
-In particular, statistics precision is chosen from a public sample bound, and the leaf solver uses a public bound on the gradient-to-Hessian ratio.
-These bounds determine the arithmetic domains for the whole workload, including every node in every tree.
+Each feature owner $P_p$ ($p\in\{0,1\}$) locally discretizes its columns into bins $\{0,\dots,B_f-1\}$ ($B_f\le B$).
+The parties agree on $\{B_f\}$, candidate ordering, feature ownership, and $(T,D,\eta,\lambda)$, yielding $K=\sum_f(B_f-1)$ candidates per internal node ($K=F(B-1)$ when uniform); bin thresholds and sample-to-bin assignments stay private.
+The initial score $\mathbf z^{(0)}$ is set to the logit of $P_0$'s label prior and secret-shared across both parties.
 
-Following the distributed model representation used in secure vertical tree learning~\cite{lu2023squirrel,li2025gibbon}, the owner of each selected split is public, whereas its feature and bin boundary are revealed only to that owner.
-Each party retains its own split rules and additive shares of the leaf weights.
-We store the learning-rate-scaled weights $v_j=\eta w_j$, so a tree contributes its selected $v_j$ directly to the prediction score.
-Training prediction scores remain shared throughout boosting, linking one tree to the next without revealing per-sample predictions.
+The goal is to train $T$ fixed-depth full binary logistic trees ($D\ge1$, $L=2^D$) without leaking private features, labels, or intermediate statistics.
+Every internal node evaluates all $K\ge1$ candidates in public order (including empty children under $\lambda>0$), giving data-oblivious control flow.
+Public arithmetic domains—split-statistics precision $f_{\mathrm{stat}}$ and the leaf solver's ratio bound $\rho$—depend strictly on public parameters ($N$ and Sigmoid LUT bounds $[\epsilon,1-\epsilon]$).
+Following standard vertical tree representations~\cite{lu2023squirrel,li2025gibbon}, each split's winning owner is public while its feature and bin index remain private to that owner; parties retain additive shares of $v_j=\eta w_j$ for oblivious inference and direct updates to $[\mathbf z^{(t)}]$ (Table~\ref{tab:notation}).
 
-\subsection{Threat Model}
+\subsection{Threat Model and Design Goals}
 \label{sec:threat-model}
 
-We consider a static semi-honest adversary that corrupts at most one online party.
-The corrupted party follows the protocol and attempts to infer additional information from its input, received messages, randomness, and output.
-Communication channels are authenticated and confidential.
+\noindent\textbf{Adversary and dealer model.}
+We assume a static semi-honest adversary corrupting at most one online party $P_p$ ($p\in\{0,1\}$) over authenticated confidential channels.
+Following prior FSS learning frameworks~\cite{boyle2021mixedmode,jiang2024sigbdt,jawalkar2024orca,gupta2024sigma}, an input-independent trusted dealer $\mathcal D$ generates FSS keys, correlated arithmetic masks, and preprocessed garbled circuits offline without colluding with either party (replaceable by an independent helper or offline 2PC key generation; Section~\ref{sec:lift-discussion}).
+Under simulation-based security~\cite{lindell2017simulation}, $P_p$'s view must be computationally simulatable from public parameters, $P_p$'s input, and its prescribed output from $\mathcal F_{\mathsf{LIFT}}$ (public split owners, $P_p$'s own split indices, and $P_p$'s leaf shares), hiding memberships, label prior, G/H vectors, histograms, candidate scores, predictions, and honest split rules.
 
-An independent trusted dealer performs input-independent preprocessing, generating FSS keys and correlated material for arithmetic computation and garbled circuits~\cite{boyle2021mixedmode,jiang2024sigbdt}.
-It distributes the appropriate material separately to each party and does not collude with either.
-The dealer uses public parameters and its randomness; private features, labels, and training statistics are supplied only to the online computation.
-Each newly encoded value receives fresh mask material; reusing an encoding means using the same masked representation of an unchanged value.
-
-We adopt simulation-based security~\cite{lindell2017simulation}.
-For either corrupted party, its protocol view must be computationally simulatable from its own input, prescribed output, and public parameters.
-The prescribed output includes the split-owner information and that party's distributed model described above.
-Node memberships, gradients, histograms, candidate scores, and the other party's split rules are protected under this definition.
-The security definition uses the specified numerical training functionality; the effects of scoring and leaf-value approximations are characterized by numerical analysis and model-quality evaluation.
+\noindent\textbf{Design goals.}
+LIFT targets: (i)~\emph{provable semi-honest privacy} realizing $\mathcal F_{\mathsf{LIFT}}$; (ii)~\emph{exact aggregation/routing} with explicit split-ranking and leaf-value error bounds; and (iii)~\emph{WAN-first efficiency}, eliminating $O(NL\ell)$ payload reopenings and compressing split selection to $O(D)$ online rounds independent of $K$.

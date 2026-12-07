@@ -4,55 +4,80 @@
 
 \subsection{Security Analysis}
 \label{sec:lift-security}
-Let $\mathcal F_{\mathsf{LIFT}}$ denote the numerical training functionality specified in Sections~\ref{sec:problem-formulation} and~\ref{sec:method}. It uses the declared fixed-point conversions, Sigmoid approximation, residual log score, tolerance tournament, and polynomial leaf solver with exact final floor. It releases the selected owners, each owner's own split rules, and additive shares of the learning-rate-scaled leaf values. Intermediate statistics and training predictions remain shared.
+
+Fig.~\ref{fig:lift-functionality} defines the ideal numerical training functionality $\mathcal F_{\mathsf{LIFT}}$ realized by $\Pi_{\mathsf{LIFT}}$.
+It formalizes the exact fixed-point computation, allowed leakage (public split owners and tree geometry), and secret-shared distributed model output across all $T$ trees.
+
+\begin{figure}[!t]
+\centering
+\fbox{\parbox{0.96\columnwidth}{\footnotesize
+\textbf{Ideal Functionality $\mathcal F_{\mathsf{LIFT}}$}\vspace{2pt}
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\leftmargin}{10pt}
+\item \textbf{Public parameters:} Sample count $N$, feature split $(F_0,F_1)$, per-feature bin counts $\{B_f\}$, candidate ordering and feature ownership, $(T,D,\eta,\lambda)$, ring/precision widths $(\ell,\ell_f,\ell_s,\ell',h)$, and numerical profile (Sigmoid LUT with bound $\rho$, $f_{\mathrm{stat}},f_{\log},q_{\log},\tau_{\rm raw},M$).
+\item \textbf{Inputs:} $P_0$ supplies binned features $X_0$ and labels $\mathbf y\in\{0,1\}^N$; $P_1$ supplies binned features $X_1$.
+\item \textbf{Computation:} Initialize $\mathbf z^{(0)}$ from the logit of $P_0$'s label prior. For each tree $t=1,\dots,T$: compute $\mathbf g,\mathbf h$ via the declared Sigmoid LUT and fixed-point product; for each depth $d=0,\dots,D-1$, compute exact ring histograms (Eq.~\eqref{eq:histogram}) for all nodes, evaluate the declared residual-log scores (Eq.~\eqref{eq:lift-encoded-score}) with zero-residual sentinel $-2^{\ell_s-1}$, and select each node's winning candidate via the tolerance tournament; at $d=D-1$, compute exact leaf totals, evaluate the polynomial leaf solver with exact signed floor to obtain $v_j$, and update $z_i^{(t)}=z_i^{(t-1)}+\sum_{j\in\mathcal L_t}m_{j,i}v_j$.
+\item \textbf{Outputs \& leakage:} For every tree $t=1,\dots,T$: at every internal node, reveal the winning split owner to both parties and the winning candidate index only to that owner; at every leaf $j\in\mathcal L_t$, sample $[v_j]_0\leftarrow\mathbb Z_{2^\ell}$, set $[v_j]_1=(v_j-[v_j]_0)\bmod 2^\ell$, and deliver $[v_j]_p$ to $P_p$. Intermediate statistics, label prior, histograms, candidate scores, non-owner rules, and per-sample predictions are never revealed.
+\end{itemize}
+}}
+\caption{Ideal training functionality $\mathcal F_{\mathsf{LIFT}}$.}
+\label{fig:lift-functionality}
+\end{figure}
 
 \begin{theorem}[Security of LIFT]
 \label{thm:lift-security}
-Assume secure vector FSS for the stated offset-function families, secure arithmetic and representation-conversion subprotocols, and secure preprocessed garbled circuits. With independent key-generation randomness, one encoding per reused input wire, fresh masks for new wires, and the input-independent trusted dealer of Section~\ref{sec:threat-model}, $\Pi_{\mathsf{LIFT}}$ securely realizes $\mathcal F_{\mathsf{LIFT}}$ against one statically corrupted semi-honest party.
+Assume secure vector-output DPF and DCF schemes for the declared offset-function families, secure semi-honest arithmetic and representation-conversion subprotocols, and secure preprocessed garbled circuits.
+With independent key-generation randomness per FSS key, one fixed opening per reused wire mask, and fresh masks for newly opened wires, $\Pi_{\mathsf{LIFT}}$ securely realizes $\mathcal F_{\mathsf{LIFT}}$ in the $\mathcal F_{\mathrm{dealer}}$-hybrid model (Section~\ref{sec:threat-model}) against a static semi-honest adversary corrupting at most one online party.
 \end{theorem}
 
 \noindent\emph{Proof sketch.}
-A masked wire is a secret value together with its public masked encoding and the parties' local shares. The proof keeps one such state for each fixed bin, each tree's G/H vector, and each path prefix. The FSS preprocessing transformation~\cite{boyle2021mixedmode} simulates the complete vector key and all of its local evaluations jointly. Secure arithmetic and GC simulators then consume these local shares and produce the prescribed owner-targeted outputs. Reusing a wire means reading this same state; a new path bit or tree receives its own mask.
-
-The leaf layer connects two computations through the same hidden membership: the forward pass aggregates G/H, and the reverse pass distributes the computed leaf values. Its nine-coordinate key includes both statistics masks and leaf-value masks from preprocessing. Keeping this key and its evaluated routing basis in the simulator's state preserves their correlation across the intervening solver. An independently shared decoder constant programs the prescribed model share, while the carry DCF gives the exact final floor. Induction over depths and trees proves the theorem. Section~\ref{supp-sec:supp-security} of the supplement gives the joint simulation and output-share construction.
+We construct a simulator $\mathcal S$ via four hybrids $\mathcal H_0\approx_c\mathcal H_1\approx_c\mathcal H_2\equiv\mathcal H_3\equiv\mathcal H_4$ (supplementary Section~\ref{supp-sec:supp-security}).
+First ($\mathcal H_1$), Sigmoid/Hessian, Beaver/truncation, and preprocessed GC subprotocols are replaced by ideal simulators, supplying ideal winning owners and (when corrupted) split indices from $\mathcal F_{\mathsf{LIFT}}$; direct $\ell_s$-bit projection and GC masking $\tilde s_p$ expose only uniform masks before entering the simulated GC tournament.
+Second ($\mathcal H_2$), all vector DPF and DCF keys are sequentially replaced by single-key FSS simulators $\mathsf{Sim}_{\mathrm{FSS}}$: although wire masks repeat across stages ($r_{b,i,f}$ across trees, $(r_{g,i},r_{h,i})$ across layers, prefixes $r_{q,i}^{(d)}$ across depths, and $r_{v,j}$ across the leaf solver), every key uses independent generation randomness, so each hybrid reduces directly to single-key FSS security (supplementary Lemma~\ref{supp-lem:supp-masked-wires}).
+Third ($\mathcal H_3$), once FSS keys are simulated, online openings rest on LIFT's \emph{one-time-opening invariant}: every reused mask ($r_{b,i,f}$, $r_{g,i},r_{h,i}$, node masks $r_Q,r_G$ across $K$ candidates, and $r_{v,j}$) is opened at most once on the same underlying value, depth $d$ opens only a fresh disjoint 1-bit slice $r_{q,i,\mathrm{next}}$, and all intermediate wires ($\widehat\Delta,\widehat V$, $\hat u$, sentinel wires, $\tilde s_{1-p}$, honest $\hat\gamma_{j,i}$, $\hat c,\hat n$, and $U$) use fresh independent masks.
+Thus every setup share, honest opening, and mask-product share is blinded by an unobserved mask and replaced by uniform randomness, while retaining the simulated nine-coordinate key preserves correlation across the leaf solver.
+Finally ($\mathcal H_4$), for each tree and leaf $j$, the fresh additive offset $a_{\rm dec}$ in the signed-decoding DCF programs $[v_j]_p$ to match $\mathcal F_{\mathsf{LIFT}}$ without disturbing earlier views or subsequent trees (already simulated independently), while unobserved $[r_{v,j}]_{1-p}$ keeps $\hat v_j=v_j+r_{v,j}$ independent of $[v_j]_p$.\hfill$\square$
 
 \subsection{Correctness Analysis}
 \label{sec:lift-correctness}
 
-\noindent\textbf{Exact aggregation and routing.}
-The private-factor product reconstructs true node membership; XORing the disjoint right-child memberships gives the next path bit. Induction therefore maintains the path invariant. In Eq.~\eqref{eq:lift-query}, a point is hit exactly at the actual node and bin, and the weighted coordinates cancel the original G/H masks. Thus the histograms equal Eq.~\eqref{eq:histogram} over the ring.
-
-At the leaf layer, $b=\hat b+(1-2\hat b)r^b$ gives $m^R=mb$. Substitution into the forward statistics and retained correction yields
+\begin{theorem}[Exactness and Numerical Error Bounds]
+\label{thm:lift-correctness}
+Under the declared public numerical profile and sample bound (avoiding ring wraparound over $\mathbb Z_{2^\ell}$ and $\mathbb Z_{2^{\ell'}}$):
+\begin{enumerate}
+\item \textbf{Exact aggregation and routing.} $\Pi_{\mathsf{Agg}}$ reproduces Eq.~\eqref{eq:histogram} exactly over $\mathbb Z_{2^\ell}$, and $\Pi_{\mathsf{Leaf}}$ computes exact leaf totals and routes each solved leaf value $v=\eta w$ to its samples via
 \begin{equation}
-\Delta z_i=\sum_j\bigl((m_{j,i}-m^R_{j,i})v^L_j+m^R_{j,i}v^R_j\bigr).
+\Delta z_i=\sum_{j=0}^{L/2-1}\bigl((m_{j,i}-m^R_{j,i})v^L_j+m^R_{j,i}v^R_j\bigr)
 \label{eq:lift-route-correct}
 \end{equation}
-Exactly one leaf contributes. Aggregation and routing introduce no new fixed-point error, and the learning rate is included once in $v$.
-
-\noindent\textbf{Split-ranking error.}
-Let $\varepsilon_{\rm coef}$ bound the downward rounding error of the log coefficients in decoded units. The $q$-bit mantissa grid gives total log error
-$\varepsilon_q=\log_2(1+2^{-q})+\varepsilon_{\rm coef}$.
-For the integer encodings in Section~\ref{sec:lift-split}, define
-$\bar R_k=2^{-2f_{\rm stat}}\bar\Delta_k^2/\bar V_k$,
-$h_{\rm tour}=\lceil\log_2K\rceil$, and $\tau=2^{-f_{\rm log}}\tau_{\rm raw}\ge0$, the selector tolerance in decoded log units.
-With the zero-residual sentinel more than $\tau_{\rm raw}$ below every nonzero score, the selected candidate satisfies
+with zero fixed-point error and $\eta$ applied once.
+\item \textbf{Split-ranking guarantee.} Let $\varepsilon_{\rm coef}$ bound downward log-coefficient rounding, $\varepsilon_{q_{\log}}=\log_2(1+2^{-q_{\log}})+\varepsilon_{\rm coef}$, $h_{\rm tour}=\lceil\log_2 K\rceil$, $\tau=2^{-f_{\log}}\tau_{\rm raw}\ge0$, and $\bar{\mathcal R}_k=2^{-2f_{\mathrm{stat}}}\bar\Delta_k^2/\bar V_k$. With the zero-residual sentinel $-2^{\ell_s-1}$ strictly more than $\tau_{\rm raw}$ below every nonzero score, the selected candidate $k^\star$ satisfies
 \begin{equation}
-\bar R_{k^\star}\ge\alpha\max_k\bar R_k,
-\qquad \alpha=2^{-(3\varepsilon_q+h_{\rm tour}\tau)}.
+\bar{\mathcal R}_{k^\star}\ge\alpha\max_k\bar{\mathcal R}_k,
+\qquad \alpha=2^{-(3\varepsilon_{q_{\log}}+h_{\rm tour}\tau)},
 \label{eq:lift-ranking-bound}
 \end{equation}
-After subtracting the common encoding offset, the decoded score error lies in $[-2\varepsilon_q,\varepsilon_q]$; the tournament loses at most $h_{\rm tour}\tau$.
-The profile in supplementary Section~\ref{supp-sec:supp-score-profile} gives $\alpha>0.988$ at $q=8,K=112$ on the converted statistics. Since the child score is a nonnegative candidate-independent term plus a positive multiple of $\bar R_k$, the same multiplicative guarantee holds for the regularized child score on that statistics grid.
-If $R_k=\Delta_k^2/V_k$ on the original statistics and $|R_k-\bar R_k|\le E_k$, set $E_{\max}=\max_k E_k$. Then
+and the same multiplicative factor $\alpha$ holds for $S_{j,k}$ on the converted grid. On the $\ell_f$-bit input statistics grid with $\mathcal R_k=\Delta_k^2/V_k$, $|\mathcal R_k-\bar{\mathcal R}_k|\le E_k$, and $E_{\max}=\max_k E_k$,
 \begin{equation}
-R_{k^\star}\ge\alpha\max_kR_k-\alpha E_{\max}-E_{k^\star}.
+\mathcal R_{k^\star}\ge\alpha\max_k\mathcal R_k-\alpha E_{\max}-E_{k^\star},
 \label{eq:lift-converted-ranking-bound}
 \end{equation}
-The conversion term vanishes at unchanged statistics precision. The 32-bit score representation and GC comparison are exact for the declared score rule.
+where $E_k=0$ whenever $f_{\mathrm{stat}}=\ell_f$.
+\item \textbf{Leaf-value guarantee.} For normalized leaf inputs $c\in[1/2,1)$ and $|n|\le\rho c$ with normalization errors $\delta_c<1/2$ and $\delta_n$, set $E_{\rm norm}=(\delta_n+\rho\delta_c)/(1/2-\delta_c)$ and $\theta=(1/(4M)+\delta_c)/(1/2)$. With coefficient quantization error $E_{\rm quant}$ and exact signed floor, the solved leaf value $v$ obeys
+\begin{equation}
+\begin{aligned}
+\Bigl|v+\frac{\eta G}{H+\lambda}\Bigr|
+\le{}&|\eta|E_{\rm norm}+|\eta|(\rho+E_{\rm norm})\theta^3\\
+&+E_{\rm quant}+2^{-\ell_f}.
+\end{aligned}
+\label{eq:lift-leaf-error}
+\end{equation}
+\end{enumerate}
+\end{theorem}
 
-\noindent\textbf{Leaf-value error.}
-For $c\in[1/2,1)$, $|n|\le\rho c$, and normalization errors $\delta_c<1/2$ and $\delta_n$, quotient perturbation is at most
-$E_{\rm norm}=(\delta_n+\rho\delta_c)/(1/2-\delta_c)$.
-The reciprocal polynomial satisfies $cP(c)-1=((c-t_k)/t_k)^3$.
-The leaf error combines normalization, polynomial approximation, coefficient quantization, and the exact final floor. Under the numerical profile in supplementary Section~\ref{supp-sec:supp-leaf-profile}, their sum is fewer than two Q16 output units relative to $-\eta G/(H+\lambda)$ on the supplied encoded inputs.
-Section~\ref{supp-sec:supp-numerics} of the supplementary material derives these bounds and the statistics-conversion envelope. Together, these results give exact partition propagation and routing, a bounded split-ranking loss, and a bounded leaf-value error for the numerical training procedure.
+\noindent\emph{Proof sketch.}
+Full derivations appear in supplementary Section~\ref{supp-sec:supp-numerics}.
+For~(1), private-factor products reconstruct $m_{2j+1,i}=a^{(0)}_{2j+1,i}a^{(1)}_{2j+1,i}$ and XOR across disjoint parents to yield $\nu_i$ by induction; Eq.~\eqref{eq:lift-query} matches $\alpha_{i,f,d}$ iff $q_{i,d}=j$ and $b_{i,f}=b$, canceling $(r_{g,i},r_{h,i})$ in Eq.~\eqref{eq:lift-hist-eval}, while substituting $\gamma_{j,i}=\hat\gamma_{j,i}+(1-2\hat\gamma_{j,i})r^\gamma_{j,i}$ into Eqs.~\eqref{eq:lift-leaf-stat}--\eqref{eq:lift-backfill} cancels all leaf masks to yield Eq.~\eqref{eq:lift-route-correct}.
+For~(2), subtracting the common grid offset places each decoded residual-log score error within $[-2\varepsilon_{q_{\log}},\varepsilon_{q_{\log}}]$, and the GC tournament loses at most $\tau$ per level ($h_{\rm tour}\tau$ total), yielding Eq.~\eqref{eq:lift-ranking-bound}; since $S_{j,k}=G_j^2/Q_j+\bar{\mathcal R}_k/Q_j$ ($G_j^2/Q_j\ge0$, $Q_j>0$), the same factor $\alpha$ holds for $S_{j,k}$, and the triangle inequality yields Eq.~\eqref{eq:lift-converted-ranking-bound}.
+For~(3), quotient perturbation bounds $|\tilde n/\tilde c-n/c|\le E_{\rm norm}$, the Taylor reciprocal satisfies $cP_k(c)-1=((c-t_k)/t_k)^3$ with $|(\tilde c-t_k)/t_k|\le\theta$, and the carry-DCF floor adds at most $2^{-\ell_f}$, summing to Eq.~\eqref{eq:lift-leaf-error}.\hfill$\square$
+
+Under our default profile (Section~\ref{sec:lift-exp-setup}), Theorem~\ref{thm:lift-correctness} gives $\alpha>0.988$ ($q_{\log}=8,K=112$) and total leaf error $<1.710<2$ Q16 units relative to $-\eta G/(H+\lambda)$ on the encoded inputs; end-to-end multi-tree accuracy across real datasets is evaluated in Section~\ref{sec:lift-exp-acc}.

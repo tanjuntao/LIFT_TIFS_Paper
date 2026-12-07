@@ -3,7 +3,10 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-We presented LIFT, a secure two-party GBDT framework that reuses secret partitions across weighted aggregation and leaf computation and coordinates split scoring with selection.
-Reusing tree-level statistical encodings and leaf-routing state reduces repeated communication throughout boosting.
-We establish semi-honest security with trusted-dealer preprocessing, exact aggregation and routing, and bounded numerical errors.
-Across two WAN settings, LIFT achieves $21.8$--$26.9\times$ faster online training than the fastest evaluated baseline on the default workload, while its test accuracy stays within 0.91 percentage points of centralized XGBoost on the fixed splits of six datasets.
+We presented LIFT, a two-party secure vertical GBDT framework built around secret-partition reuse.
+By separating wide, tree-invariant statistical payloads from compact, incrementally maintained partition state—while matching bounded residual-log split scoring to a constant-round preprocessed garbled-circuit selector and retaining a single leaf routing basis across a nonlinear leaf solver—LIFT eliminates both repeated node-level payload openings and logarithmic-round split tournaments.
+We formalized $\mathcal F_{\mathsf{LIFT}}$, proved semi-honest simulation security under a one-time-opening invariant, and established exact aggregation and routing alongside explicit split-ranking and leaf-value error bounds.
+Empirically, LIFT delivers substantial WAN latency and communication reductions over prior vertical GBDT systems and a matched FSS control while matching centralized XGBoost accuracy across diverse binary benchmarks and scaling smoothly to large workloads.
+
+LIFT currently targets fixed-depth binary logistic trees in the trusted-dealer preprocessing model, trading input-independent offline keys for low WAN latency, low online CPU, and compact active-online memory.
+Promising directions for future work include replacing the trusted dealer with distributed 2PC key generation, adopting memory-bounded streaming key expansion and evaluation, generalizing the leaf-solver ratio bound to regression and multi-class boosting with oblivious pruning, and extending security to malicious adversaries.

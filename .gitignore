@@ -46,6 +46,11 @@ fig1.png
 # Compiled documents; PDF figures under figures/ remain versioned.
 /*.pdf
 /sections/*.pdf
+!figures/*.pdf
+
+# Python cache
+__pycache__/
+*.py[cod]
 
 # Temporary build and verification files.
 /build/

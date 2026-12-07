@@ -6,387 +6,307 @@
 \subsection{Overview}
 \label{sec:lift-overview}
 
-LIFT opens masked encodings of the per-sample gradients $\mathbf g$ and Hessians $\mathbf h$ once per tree and reuses them for histogram and leaf aggregation.
-The masked bin encodings are fixed across trees.
-The root has heap index $1$ at depth $0$, and node $j$ has children $2j$ and $2j+1$.
-Depth $d$ has width $W_d=2^d$, and the tree has $L=2^D$ leaves.
+LIFT separates tree-invariant wide statistical payloads from compact, incrementally maintained partition state.
+Across the framework, newly opened wires use fresh masks, whereas reusing an encoding references the same masked representation of an unchanged quantity downstream.
+Static masked bins $\hat b_{i,f}$ are opened once at setup and reused across all $T$ trees; per tree, parties open freshly masked gradients $\hat{\mathbf g}$ and Hessians $\hat{\mathbf h}$ once and reuse them across all internal and leaf layers.
+Recall that depth $d$ contains $2^d$ nodes indexed by $d$-bit slots $j\in\{0,\dots,2^d-1\}$ ($L=2^D$ leaves).
 
-At each internal depth, $\Pi_{\mathsf{Agg}}$ evaluates joint point queries on the masked paths and bins and combines the outputs with the tree-level masked G/H to construct shared histograms (Fig.~\ref{fig:lift-overview}(A)).
-
-$\Pi_{\mathsf{BestSplit}}$ derives left and right G/H from these histograms and computes one shared residual-log score per candidate (Fig.~\ref{fig:lift-overview}(B)).
-One exchange completes scoring and carries the masked inputs to the 32-bit garbled-circuit tournament.
-The winning owner is public and receives the selected rule privately.
-For $d<D-1$, each winning owner applies its rule locally, and the parties jointly derive and append one masked branch bit per sample, as in $\mathtt{01}\to\mathtt{010}$.
-
-At $d=D-1$, $\Pi_{\mathsf{Leaf}}$ combines the final parent partition and the owners' masked branch bits with the same tree-level masked G/H to aggregate leaf statistics (Fig.~\ref{fig:lift-overview}(C)).
-The forward pass retains secret routing state, which prediction update combines with the masked leaf values from the solver to obtain shared increments.
-The updated score shares feed the next tree, which recomputes G/H and uses fresh masks for G/H and the path.
+Fig.~\ref{fig:lift-overview} traces one depth-$D$ tree.
+At $d=0$, samples start with empty paths ($\hat q_{i,0}=\varepsilon$), and $\Pi_{\mathsf{Agg}}$ builds root histograms (Fig.~\ref{fig:lift-overview}(A)).
+$\Pi_{\mathsf{BestSplit}}$ computes bounded $\ell_s$-bit residual-log scores and feeds masked shares directly into a constant-round preprocessed garbled-circuit (GC) tournament to reveal the public winning owner and owner-private split rule (Fig.~\ref{fig:lift-overview}(B)).
+For $d<D-1$, each winning owner applies its rule locally and appends one masked branch bit per sample (e.g., $\mathtt{01}\to\mathtt{010}$ at $d=2\to3$), advancing $\Pi_{\mathsf{Agg}}$ over the unchanged tree-level $(\hat{\mathbf g},\hat{\mathbf h})$.
+At $d=D-1$, $\Pi_{\mathsf{Leaf}}$ aggregates leaf totals while retaining secret routing state across the leaf solver for purely local prediction updates (Fig.~\ref{fig:lift-overview}(C)), passing updated score shares $[\mathbf z^{(t)}]$ to the next tree.
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{lift_overview.pdf}
-\caption{LIFT data flow within one boosting tree. (A) Histogram construction combines a joint path-and-bin query with tree-level masked G/H. (B) The fused scoring-completion exchange carries masked inputs to the 32-bit GC tournament. (C) Prediction update combines masked leaf values with the secret routing state retained during forward aggregation. Dashed teal arrows indicate state reuse. The internal-depth return extends the masked path, and the right-hand output carries updated score shares to the next tree.}
+\caption{Overview of LIFT within one boosting tree: (A) weighted aggregation ($\Pi_{\mathsf{Agg}}$), (B) split selection ($\Pi_{\mathsf{BestSplit}}$), and (C) leaf computation and prediction update ($\Pi_{\mathsf{Leaf}}$). Dashed teal arrows indicate reused state.}
 \label{fig:lift-overview}
 \end{figure*}
 
-\subsection{Weighted Aggregation}
+\subsection{Weighted Aggregation ($\Pi_{\mathsf{Agg}}$)}
 \label{sec:lift-aggregation}
 
-The aggregation protocol takes private bins and shared tree-level G/H.
-At depth $d>0$, it also consumes the depth-$(d-1)$ partition and its selected splits, and returns the depth-$d$ partition and shared histograms.
-At the root every sample belongs to node $1$.
-Throughout Algorithms~\ref{alg:lift-aggregation}--\ref{alg:lift-training}, each call consumes its prescribed preprocessing material; operations over nodes, candidates, and samples at the same depth are batched.
+Prior FSS histogram protocols~\cite{jiang2024sigbdt} gate and reopen node-specific G/H vectors at every directly evaluated node ($NL\ell$ bits/tree/party for openings alone).
+Writing $g_i=\hat g_i-r_{g,i}$ gives
+\[
+m_{j,i}\mathbf 1[b_{i,f}{=}b]g_i
+=\hat g_im_{j,i}\mathbf 1[b_{i,f}{=}b]
+-r_{g,i}m_{j,i}\mathbf 1[b_{i,f}{=}b].
+\]
+Because $\hat g_i$ is public once opened per tree, embedding $(1,r_{g,i},r_{h,i})$ into a three-coordinate vector DPF lets both parties reconstruct exact child histograms locally from compact 1-bit-per-depth path updates (Algorithm~\ref{alg:lift-aggregation}).
+Across Algorithms~\ref{alg:lift-aggregation}--\ref{alg:lift-leaf}, steps marked $\mathsf{Open}$, $\mathsf{QuadGate}$, $\mathsf{MuxZero}$, $\mathsf{TruncMult}$, $\mathsf{BeaverMult}$, or $\mathsf{GC.Tour}$ are interactive; all others are local.
 
 \noindent\textbf{Masked inputs.}
-For feature $f$, write $\beta_{i,f}=b_{i,f}-1$ for the zero-based bin index.
-XOR addressing uses the public padded domain $B_f^\star=2^{k_f}$, where $k_f=\lceil\log_2 B_f\rceil$; histogram outputs and split candidates use the actual $B_f$ bins.
-Its owner opens $\hat\beta_{i,f}=\beta_{i,f}\oplus r_{b,i,f}$ once, using an independent $k_f$-bit mask.
-This fixed masked input is reused across trees.
-For each tree, fresh masks protect the original statistics:
+For feature $f$ with bin $b_{i,f}\in\{0,\dots,B_f-1\}$ and $k_f=\lceil\log_2 B_f\rceil$, the owner opens $\hat b_{i,f}=b_{i,f}\oplus r_{b,i,f}$ once and reuses it across all trees (histograms and candidates still span only $B_f$ bins).
+Once per tree, fresh masks protect
 \begin{equation}
-\hat g_i=g_i+r_{g,i},\qquad \hat h_i=h_i+r_{h,i}.
+\hat g_i=g_i+r_{g,i},\qquad \hat h_i=h_i+r_{h,i},
 \label{eq:lift-gh-wire}
 \end{equation}
-A fresh $D$-bit XOR mask $r_{q,i}$ protects sample $i$'s path.
-At depth $d$, let $\rho_{i,d}=q_i-W_d$ be its path slot and $r_{q,i}^{(d)}$ the corresponding mask prefix.
-The parties maintain the opened value $\hat\rho_{i,d}=\rho_{i,d}\oplus r_{q,i}^{(d)}$.
+and a fresh $D$-bit mask $r_{q,i}$ protects sample $i$'s path via depth-$d$ prefix $\hat q_{i,d}=q_{i,d}\oplus r_{q,i}^{(d)}$.
 
 \noindent\textbf{Node splitting.}
-The feature owner applies each selected split locally.
-As in owner-local node representations~\cite{lu2023squirrel}, party $P_p$ stores a private factor $a^{(p)}_{j,i}$, the conjunction of the ancestor conditions it owns.
-These factors let each owner update its conditions locally; their joint membership supplies the next masked path bit used to address the histogram keys.
-The root factors are $1$, and $a^{(0)}_{j,i}a^{(1)}_{j,i}=m_{j,i}$.
-For a split owned by $P_p$, that party multiplies its factor by $c_{j,i}$ for the left child and $1-c_{j,i}$ for the right child; the other party copies its factor to both children.
-For each parent, a preprocessed private-bit multiplication produces Boolean shares of right-child membership from these factors.
-For private inputs $u_0,u_1$, the dealer supplies private masks $r_0,r_1$ and Boolean shares of $r_0r_1$.
-Opening $d_p=u_p\oplus r_p$ costs one bit per party; expanding $(d_0\oplus r_0)(d_1\oplus r_1)$ gives output shares using the preprocessed product, each party's local cross term, and the public product.
-XORing these products over the disjoint parents gives the sample's next branch bit $\nu_i$.
-The path slot evolves as $\rho_{i,d+1}=2\rho_{i,d}+\nu_i$.
-The parties open $\nu_i\oplus r_{q,i,\mathrm{next}}$ and append it to the existing masked prefix.
-This advances the partition while retaining the tree-level G/H encodings.
+At depth $d>0$, each party $P_p$ maintains its private ancestor-condition product $a^{(p)}_{j,i}$ ($a^{(0)}_{0,i}=a^{(1)}_{0,i}=1$, $a^{(0)}_{j,i}a^{(1)}_{j,i}=m_{j,i}$)~\cite{lu2023squirrel}; a winning owner $P_p$ updates $a^{(p)}_{2j,i}=a^{(p)}_{j,i}c_{j,i}$ and $a^{(p)}_{2j+1,i}=a^{(p)}_{j,i}(1-c_{j,i})$ while $P_{1-p}$ copies its factor.
+For each depth-$(d-1)$ parent $j\in\{0,\dots,2^{d-1}-1\}$, a preprocessed private-bit multiplication derives Boolean shares of right-child membership $m_{2j+1,i}=a^{(0)}_{2j+1,i}a^{(1)}_{2j+1,i}$: using fresh dealer masks $r^{(0)}_{j,i},r^{(1)}_{j,i}$ and Boolean shares of $r^{(0)}_{j,i}r^{(1)}_{j,i}$, party $P_p$ opens $\hat a^{(p)}_{2j+1,i}=a^{(p)}_{2j+1,i}\oplus r^{(p)}_{j,i}$ (one bit per sample and parent per party) and locally expands $(\hat a^{(0)}_{2j+1,i}\oplus r^{(0)}_{j,i})(\hat a^{(1)}_{2j+1,i}\oplus r^{(1)}_{j,i})$ (supplementary Section~\ref{supp-sec:supp-protocols}).
+XORing these disjoint right-child shares over all $2^{d-1}$ parents yields $[\nu_i]_{\mathsf B}$ for sample $i$'s next branch bit $\nu_i\in\{0,1\}$, updating $q_{i,d}=2q_{i,d-1}+\nu_i$; opening $\hat\nu_i=\nu_i\oplus r_{q,i,\mathrm{next}}$ appends one bit to $\hat q_{i,d-1}$ without touching $(\hat{\mathbf g},\hat{\mathbf h})$.
 
 \noindent\textbf{Histogram construction.}
-For each $(i,f,d)$, the dealer generates fresh vector-output point-function shares of
+For each $(i,f,d)$, $\mathcal D$ generates fresh three-coordinate vector DPF shares over the $(d+k_f)$-bit domain for
 \begin{equation}
 \begin{aligned}
-\alpha_{i,f,d}&=r_{q,i}^{(d)}B_f^\star+r_{b,i,f},\\
-\boldsymbol\varphi_{i,f,d}(x)
- &=\mathbf1[x=\alpha_{i,f,d}](1,r_{g,i},r_{h,i}).
+\alpha_{i,f,d}&=r_{q,i}^{(d)}\parallel r_{b,i,f},\\
+\boldsymbol\varphi_{i,f,d}(x)&=\mathbf 1[x=\alpha_{i,f,d}](1,r_{g,i},r_{h,i}).
 \end{aligned}
 \label{eq:lift-vector-dpf}
 \end{equation}
-Key generation uses the masks and public dimensions.
-For node $j$ and zero-based target bin $\beta$, the public query is
+For node $j\in\{0,\dots,2^d-1\}$ and bin $b\in\{0,\dots,B_f-1\}$, the public query
 \begin{equation}
-x=((j-W_d)\oplus\hat\rho_{i,d})B_f^\star
- +(\beta\oplus\hat\beta_{i,f}).
+x=(j\oplus\hat q_{i,d})\parallel(b\oplus\hat b_{i,f})
 \label{eq:lift-query}
 \end{equation}
-It equals $\alpha_{i,f,d}$ exactly when sample $i$ belongs to that node and bin.
-Writing the three output coordinates as $\varphi^{(0)},\varphi^{(g)},\varphi^{(h)}$, the parties locally obtain
+equals $\alpha_{i,f,d}$ iff $q_{i,d}=j$ and $b_{i,f}=b$.
+Writing $\varphi^{(0)},\varphi^{(g)},\varphi^{(h)}$ for the three coordinates, both parties locally compute
 \begin{equation}
 \begin{aligned}
-{[G_j^{f,b}]}&=\sum_i\bigl(\hat g_i[\varphi^{(0)}(x)]-[\varphi^{(g)}(x)]\bigr),\\
-[H_j^{f,b}]&=\sum_i\bigl(\hat h_i[\varphi^{(0)}(x)]-[\varphi^{(h)}(x)]\bigr).
+{[G_j^{f,b}]}&=\sum_{i=1}^{N}\bigl(\hat g_i[\varphi^{(0)}(x)]-[\varphi^{(g)}(x)]\bigr),\\
+[H_j^{f,b}]&=\sum_{i=1}^{N}\bigl(\hat h_i[\varphi^{(0)}(x)]-[\varphi^{(h)}(x)]\bigr),
 \end{aligned}
 \label{eq:lift-hist-eval}
 \end{equation}
-Here $b=\beta+1$; the indices $(i,f,d)$ on $\varphi$ are suppressed.
-Reconstruction cancels the input masks and gives exactly Eq.~\eqref{eq:histogram} over the arithmetic ring.
-The outputs are ordinary arithmetic shares, so local bin-prefix sums can feed split scoring directly.
-Selector coordinates are unscaled bits, so the ring products introduce no fixed-point rescaling.
-After the root, only left-child histograms are directly evaluated; right-child histograms follow by subtracting them from the parent histograms.
-This replaces the repeated node-payload openings of FSS histogram training~\cite{jiang2024sigbdt} with one tree-level G/H opening and incremental path bits.
+recovering Eq.~\eqref{eq:histogram} over $\mathbb Z_{2^\ell}$ locally without rescaling.
+For $d>0$, right-child histograms ($2j+1$) follow by subtracting left children ($2j$) from parents.
 
 \begin{algorithm}[!t]
 \caption{Weighted Aggregation ($\Pi_{\mathsf{Agg}}$)}
 \label{alg:lift-aggregation}
+\footnotesize
 \begin{algorithmic}[1]
-\REQUIRE Depth $d$; private and masked bins; masked tree-level G/H; for $d>0$, parent partition, parent histograms, and selected rules.
-\ENSURE Shared depth-$d$ histograms; updated private factors and masked paths.
+\REQUIRE Depth $d$; static $\{\hat b_{i,f}\}$; tree-level $(\hat{\mathbf g},\hat{\mathbf h})$; for $d>0$, $\{a^{(p)}_{j,i}\}$, $\{\hat q_{i,d-1}\}$, parent histograms, winning splits.
+\ENSURE Depth-$d$ histograms $\{[G_j^{f,b}],[H_j^{f,b}]\}$; updated $\{a^{(p)}_{j,i}\},\{\hat q_{i,d}\}$.
 \IF{$d=0$}
-  \STATE Set root factors to $1$ and path prefixes to the empty string.
+  \FORALL{$i\in[N]$ \textbf{in parallel}}
+    \STATE $a^{(p)}_{0,i}\gets 1$;\; $\hat q_{i,0}\gets\varepsilon$
+  \ENDFOR
 \ELSE
-  \STATE Each owner updates its private child factors.
-  \STATE Securely multiply the two factors for each right child; XOR the Boolean products over parents for each sample.
-  \STATE Open and append the new masked path bit.
+  \FORALL{$j\in\{0,\dots,2^{d-1}-1\},\;i\in[N]$ \textbf{in parallel}}
+    \STATE $(a^{(p)}_{2j,i},a^{(p)}_{2j+1,i})\gets\mathsf{UpdateFactor}(a^{(p)}_{j,i},c_{j,i})$
+    \STATE $\hat a^{(p)}_{2j+1,i}\gets\mathsf{Open}(a^{(p)}_{2j+1,i}\oplus r^{(p)}_{j,i})$ \hfill{$\triangleright$ 1 rd}
+    \STATE $[m_{2j+1,i}]_{\mathsf B}\gets\mathsf{BoolProd}(\hat a^{(0)}_{2j+1,i},\hat a^{(1)}_{2j+1,i},[r^{(0)}_{j,i}r^{(1)}_{j,i}]_{\mathsf B})$
+  \ENDFOR
+  \FORALL{$i\in[N]$ \textbf{in parallel}}
+    \STATE $[\nu_i]_{\mathsf B}\gets\bigoplus_{j=0}^{2^{d-1}-1}[m_{2j+1,i}]_{\mathsf B}$
+    \STATE $\hat\nu_i\gets\mathsf{Open}([\nu_i]_{\mathsf B}\oplus[r_{q,i,\mathrm{next}}]_{\mathsf B})$;\; $\hat q_{i,d}\gets(\hat q_{i,d-1}\parallel\hat\nu_i)$ \hfill{$\triangleright$ 1 rd}
+  \ENDFOR
 \ENDIF
-\STATE Evaluate Eq.~\eqref{eq:lift-hist-eval} for the root, or for each left child at depth $d$.
+\FORALL{target node $j$ ($0$ if $d{=}0$, else even $j$), feature $f$, bin $b$}
+  \STATE $([G_j^{f,b}],[H_j^{f,b}])\gets\mathsf{HistAccum}(\hat q_{i,d},\hat b_{i,f},\hat{\mathbf g},\hat{\mathbf h})$ \hfill{$\triangleright$ \eqref{eq:lift-vector-dpf}--\eqref{eq:lift-hist-eval}}
+\ENDFOR
 \IF{$d>0$}
-  \STATE Subtract each left histogram from its parent histogram to obtain the right histogram.
+  \FORALL{$j\in\{0,\dots,2^{d-1}-1\},\;f,\;b$}
+    \STATE $[G_{2j+1}^{f,b}]\gets[G_j^{f,b}]-[G_{2j}^{f,b}]$;\; $[H_{2j+1}^{f,b}]\gets[H_j^{f,b}]-[H_{2j}^{f,b}]$
+  \ENDFOR
 \ENDIF
-\STATE \textbf{return} the histograms and updated partition state.
+\RETURN $\{[G_j^{f,b}],[H_j^{f,b}]\}$, $\{a^{(p)}_{j,i}\}$, $\{\hat q_{i,d}\}$
 \end{algorithmic}
 \end{algorithm}
 
-\subsection{Split Selection}
+\subsection{Split Selection ($\Pi_{\mathsf{BestSplit}}$)}
 \label{sec:lift-split}
 
-The split protocol consumes a node's shared histograms and returns the winning owner publicly and the winning rule to that owner.
-Its two stages turn a fractional gain into a bounded integer score and feed those scores directly to a preprocessed selector.
-Algorithm~\ref{alg:lift-split-selection} applies the protocol to all nodes at one internal depth.
+Evaluating Eq.~\eqref{eq:split-score} directly requires per-candidate secure division~\cite{jiang2024sigbdt} or wide cross-product comparisons in an $O(\log K)$-round tournament~\cite{li2025gibbon}.
+Crucially, taking $\log_2$ of Eq.~\eqref{eq:split-score} directly is blocked because $S_{j,k}$ is a \emph{sum} of two fractions.
+$\Pi_{\mathsf{BestSplit}}$ breaks this barrier via an exact algebraic factorization that collapses the sum into a single monomial ratio, enabling bounded $\ell_s$-bit log-domain scoring and direct ingestion into a constant-round preprocessed GC tournament (Algorithm~\ref{alg:lift-split-selection}).
 
 \noindent\textbf{Gain reformulation.}
-For candidate $k$ at node $j$, set $a=H_{L,k}+\lambda$, $b=H_{R,k}+\lambda$, $Q_j=a+b=H_j+2\lambda$, and
+For candidate $k$ at node $j$, set $a_L=H_{L,k}+\lambda$, $a_R=H_{R,k}+\lambda$, $Q_j=a_L+a_R=H_j+2\lambda$, and
 \begin{equation}
-\Delta_{j,k}=Q_jG_{L,k}-G_ja,\qquad V_{j,k}=ab.
+\Delta_{j,k}=Q_jG_{L,k}-G_ja_L,\qquad V_{j,k}=a_La_R.
 \label{eq:lift-residual}
 \end{equation}
-The regularized score in Eq.~\eqref{eq:split-score} satisfies
+Expanding Eq.~\eqref{eq:split-score} gives the exact identity
 \begin{equation}
 S_{j,k}=\frac{G_j^2}{Q_j}+\frac{\Delta_{j,k}^{2}}{Q_jV_{j,k}}.
 \label{eq:lift-ranking-identity}
 \end{equation}
-The residual also equals $ab(G_{L,k}/a-G_{R,k}/b)$: it measures the difference between the two regularized child responses.
-Within one node, $G_j^2/Q_j$ and $Q_j>0$ are common to all candidates.
-Thus nonzero residuals can be ranked by $2\log_2|\Delta_{j,k}|-\log_2V_{j,k}$.
-This representation retains regularization while avoiding both per-candidate inversion and squared-residual cross products.
-LIFT combines inversion-free ranking~\cite{li2025gibbon} with a bounded representation tailored to the selector.
+Equivalently, $\Delta_{j,k}=a_La_R(G_{L,k}/a_L-G_{R,k}/a_R)$ measures the weighted contrast between the regularized child responses.
+Since $G_j^2/Q_j$ and $Q_j>0$ are constant across node $j$'s candidates, ranking nonzero residuals is strictly equivalent to ranking $\Delta_{j,k}^2/V_{j,k}$, or $2\log_2|\Delta_{j,k}|-\log_2V_{j,k}$ in the log domain.
 
 \noindent\textbf{Secure score computation.}
-A public sample bound and the input precision determine a common statistics precision $f_{\mathrm{stat}}$.
-Bars denote the integer encodings of converted parent and left statistics; right statistics are their differences.
-The precision is chosen to keep the regularized denominators positive and the residual products within the signed arithmetic range.
-This choice applies to every node, so the computation follows a public plan throughout the tree.
-On a common statistics grid, integer encoding contributes the same log offset to every candidate.
-Masked quadratic gates generate $\bar\Delta$ and $\bar V$; parent masks are shared within a candidate batch, while candidate and output masks are fresh.
-Expanding the two quadratic expressions on masked inputs gives public terms and linear combinations of pre-shared mask products.
-The gate expansion and public range checks appear in supplementary Sections~\ref{supp-sec:supp-protocols} and~\ref{supp-sec:supp-score-profile}.
-
-We evaluate a public dyadic log staircase $\mathcal L_q$ with $f_{\log}$ fractional bits.
-For a nonzero input $|x|=2^e y$ with $y\in[1,2)$, it adds the integer exponent $e$ to a table approximation of $\log_2 y$.
-FSS comparisons identify the secret exponent and a signed scaling factor $A(x)$ that maps $x$ to the fixed-point encoding of $y$.
-Correlated FSS outputs provide $[A(x)]$ and $[r_xA(x)]$, allowing the local computation
+From public $N$ and input precision, LIFT fixes a common precision $f_{\mathrm{stat}}$ across all nodes so converted integers $(\bar G,\bar H,\bar\Delta,\bar V)$ stay within the signed ring without overflow (supplementary Section~\ref{supp-sec:supp-score-profile}); on a common grid, integer scaling shifts every candidate's log score by the same constant.
+Masked quadratic gates open parent and left operands once (reusing parent masks across $K$ candidates, with fresh candidate/output masks) and open $(\widehat\Delta,\widehat V)$ (supplementary Section~\ref{supp-sec:supp-protocols}).
+We approximate $\log_2$ via a public dyadic staircase $\mathcal L_{q_{\log}}$ ($f_{\log}$ fractional bits, $2^{q_{\log}}$-interval mantissa).
+For nonzero $|x|=2^e y$ ($y\in[1,2)$), FSS comparisons on opened $\widehat\Delta,\widehat V$ return $[A(x)]$ and $[r_xA(x)]$ mapping $x$ to $y$'s fixed-point grid, enabling local normalization
 \begin{equation}
 [u+r_u]=\hat x[A(x)]-[r_xA(x)]+[r_u].
 \label{eq:lift-log-normalize}
 \end{equation}
-After opening this masked normalized value, a $2^q$-interval table supplies the fractional log using a downward-rounded mantissa grid and coefficients.
-The exponent and mantissa stages require $O(\ell+2^q)$ threshold queries in total~\cite{boyle2021mixedmode,jawalkar2024orca,gupta2024sigma}.
-This separates the work of locating the input's magnitude from approximating its position within one fixed interval.
-For a nonzero residual, the integer score is
+Opening $\hat u$ permits local mantissa evaluation using $O(\ell+2^{q_{\log}})$ threshold queries~\cite{boyle2021mixedmode,jawalkar2024orca,gupta2024sigma}, giving
 \begin{equation}
-s_{j,k}=2\mathcal L_q(|\bar\Delta_{j,k}|)-\mathcal L_q(\bar V_{j,k}).
+s_{j,k}=2\mathcal L_{q_{\log}}(|\bar\Delta_{j,k}|)-\mathcal L_{q_{\log}}(\bar V_{j,k}).
 \label{eq:lift-encoded-score}
 \end{equation}
-A secret nonzero test assigns zero residuals a sentinel below every nonzero score.
-Section~\ref{sec:lift-correctness} bounds the ranking error from statistics conversion and the log grid.
+A DPF zero test $\mathbf 1[\bar\Delta_{j,k}=0]$ on $\widehat\Delta_{j,k}$ and one masked multiplex map zero residuals to the sentinel $-2^{\ell_s-1}$ strictly below all nonzero scores.
 
-\noindent\textbf{Secure selection.}
-The bounded log representation fits a signed 32-bit score under the numerical profile in supplementary Section~\ref{supp-sec:supp-score-profile}.
-Let $\ell_s=32$ be the selector's score width.
-Locally reducing the arithmetic shares modulo $2^{\ell_s}$ preserves each encoded score exactly.
-The selector therefore compares compact integers even though the statistics and residuals use wider arithmetic.
-For each candidate, party $P_p$ forms
+\noindent\textbf{Direct narrow-ring-to-GC handoff.}
+Because $(\bar\Delta_{j,k},\bar V_{j,k})$ are bounded, every valid score and sentinel fits in a signed $\ell_s$-bit integer (e.g., $\ell_s=32$ for $\ell=64$), so local projection modulo $2^{\ell_s}$ is exact.
+To avoid an arithmetic-to-Boolean conversion, $P_p$ applies a fresh dealer mask $r_p^{\mathrm{gc}}\in\mathbb Z_{2^{\ell_s}}$:
 \begin{equation}
-u_p=([s]_{p}+r_p^{\mathrm{gc}})\bmod2^{\ell_s},
+\tilde s_p=([s]_p+r_p^{\mathrm{gc}})\bmod 2^{\ell_s},
 \label{eq:lift-gc-input}
 \end{equation}
-using fresh independent dealer masks.
-The scoring-completion exchange also carries these masked inputs.
-With $u=(u_0+u_1)\bmod2^{\ell_s}$, the garbled circuit combines the encoded inputs $u-r_0^{\mathrm{gc}}$ and $-r_1^{\mathrm{gc}}$ in this ring to recover the score internally.
-This joins scoring to selection in the same exchange that completes the scores, saving a separate masked-input handoff.
-
-The tournament uses the $K$ actual bin boundaries in public order.
-For a public integer tolerance $\tau_{\rm raw}$, it selects the right candidate when $s_R>s_L+\tau_{\rm raw}$ and the left otherwise, fixing the tie rule even when all residuals vanish.
-One additional comparison bit accommodates the profile's tolerance.
-The winning owner receives the candidate index and applies its rule in the subsequent aggregation or leaf call.
+and exchanges $\tilde s_p$ (piggybacked on the scoring confirmation frame in our runtime to save a WAN round).
+The preprocessed GC absorbs $(\tilde s-r_0^{\mathrm{gc}}-r_1^{\mathrm{gc}})\bmod 2^{\ell_s}$ internally to recover $s$ and runs a balanced tournament over all $K$ candidates in public order with tolerance $\tau_{\rm raw}$: the right candidate wins iff $s_R>s_L+\tau_{\rm raw}$ (sign-extended by one bit to $\ell_s+1$ bits to prevent overflow), ensuring deterministic tie-breaking even when all residuals vanish.
+Unlike an FSS winner tree requiring $\lceil\log_2 K\rceil$ sequential online rounds, the preprocessed GC resolves all $K-1$ comparisons in $O(1)$ rounds per depth independent of $K$, revealing the winning owner publicly and the winning index solely to that owner.
 
 \begin{algorithm}[!t]
 \caption{Split Selection ($\Pi_{\mathsf{BestSplit}}$)}
 \label{alg:lift-split-selection}
+\footnotesize
 \begin{algorithmic}[1]
-\REQUIRE Shared node histograms at one depth; public candidate order, feature ownership, $\lambda$, and numerical profile.
-\ENSURE Public winning owners; each winning index delivered only to its owner.
-\STATE Compute node totals from one feature's histogram and candidate left statistics from bin-prefix sums.
-\STATE Convert parent and left statistics and $\lambda$ to the common public statistics grid.
-\STATE Obtain right statistics by subtraction and form regularized child denominators.
-\STATE Evaluate masked quadratic gates for $\bar\Delta$ and $\bar V$ using Eq.~\eqref{eq:lift-residual}.
-\STATE Evaluate the residual-log gates of Eq.~\eqref{eq:lift-encoded-score}, securely assigning the sentinel to zero residuals, to obtain local score shares.
-\STATE Locally reduce score shares to the selector ring.
-\STATE Each party forms its masked GC inputs $u_p$ by Eq.~\eqref{eq:lift-gc-input}.
-\STATE \textbf{Joint exchange:} carry $u_p$ in the scoring-completion message.
-\STATE Recover the encoded scores inside the preprocessed GC.
-\STATE Run the public-order tolerance tournament, carrying unpaired candidates to the next level.
-\STATE \textbf{return} winning owners publicly and each winning index only to its owner.
+\REQUIRE Depth-$d$ histograms $\{[G_j^{f,b}],[H_j^{f,b}]\}$; public candidate order, ownership, $\lambda$, and numerical profile.
+\ENSURE Public winning owners $\{\mathsf{owner}_j^\star\}$; owner-private indices $\{k_j^\star\}$.
+\FORALL{depth-$d$ node $j$ and candidate $k=(f,b)$ \textbf{in parallel}}
+  \STATE $([G_j],[H_j],[G_{L,k}],[H_{L,k}])\gets\mathsf{PrefixSum}(\{[G_j^{f,b}],[H_j^{f,b}]\})$
+  \STATE $([\bar G_j],[\bar H_j],[\bar G_{L,k}],[\bar a_L],[\bar Q_j])\gets\mathsf{ToGrid}_{f_{\mathrm{stat}}}(\cdot,\lambda)$
+  \STATE $([\widehat\Delta_{j,k}],[\widehat V_{j,k}])\gets\mathsf{QuadGate}([\bar Q_j],[\bar G_j],[\bar G_{L,k}],[\bar a_L])$ \hfill{$\triangleright$ 1 rd}
+  \STATE $(\widehat\Delta_{j,k},\widehat V_{j,k})\gets\mathsf{Open}([\widehat\Delta_{j,k}],[\widehat V_{j,k}])$ \hfill{$\triangleright$ 1 rd}
+  \STATE $([A],[r_xA])\gets\mathsf{DCF.Exp}(\widehat\Delta_{j,k},\widehat V_{j,k})$;\; $\hat u\gets\mathsf{Open}(\text{\eqref{eq:lift-log-normalize}})$ \hfill{$\triangleright$ 1 rd}
+  \STATE $[s^{\mathrm{nz}}_{j,k}]\gets 2\mathsf{DCF.Log}_{q_{\log}}(\hat u_\Delta)-\mathsf{DCF.Log}_{q_{\log}}(\hat u_V)$ \hfill{$\triangleright$ \eqref{eq:lift-encoded-score}}
+  \STATE $[s_{j,k}]\gets\mathsf{MuxZero}(\widehat\Delta_{j,k},[s^{\mathrm{nz}}_{j,k}],-2^{\ell_s-1})$ \hfill{$\triangleright$ 1 rd}
+  \STATE $\tilde s_{j,k,p}\gets([s_{j,k}]_p+r_p^{\mathrm{gc}})\bmod 2^{\ell_s}$
+  \STATE $\tilde s_{j,k}\gets\mathsf{Open}((\tilde s_{j,k,0}+\tilde s_{j,k,1})\bmod 2^{\ell_s})$ \hfill{$\triangleright$ 1 rd}
+\ENDFOR
+\FORALL{depth-$d$ node $j$ \textbf{in parallel}}
+  \STATE $(\mathsf{owner}_j^\star,k_j^\star)\gets\mathsf{GC.Tour}_{\ell_s}(\{\tilde s_{j,k}\}_{k=1}^K,\tau_{\rm raw})$ \hfill{$\triangleright$ $O(1)$ rd}
+\ENDFOR
+\RETURN public $\{\mathsf{owner}_j^\star\}$ and owner-private $\{k_j^\star\}$
 \end{algorithmic}
 \end{algorithm}
 
-\subsection{Leaf Weight Computation and Prediction Update}
+\subsection{Leaf Weight Computation and Prediction Update ($\Pi_{\mathsf{Leaf}}$)}
 \label{sec:lift-leaf}
 
-The leaf protocol takes the final internal partition and its selected rules, and returns shared leaf values and sample-score increments.
-It uses the same routing coefficients twice: first to aggregate samples into leaves, then to distribute the solved values back to samples.
-Algorithm~\ref{alg:lift-leaf} makes this retained state explicit across the leaf solver.
+At depth $D-1$, gathering sample statistics into leaves and later distributing solved leaf values back to samples act on the exact same sample-to-leaf partition.
+$\Pi_{\mathsf{Leaf}}$ evaluates one nine-coordinate vector DPF pass per depth-$(D-1)$ parent to execute the forward aggregation while retaining the secret routing basis and preselected leaf-mask corrections across the nonlinear leaf solver, turning prediction update into purely local linear combinations (Algorithm~\ref{alg:lift-leaf}).
+Throughout this subsection, $j\in\{0,\dots,L/2-1\}$ indexes depth-$(D-1)$ parent nodes, each with left and right leaf children $(L,R)$.
 
-\noindent\textbf{Leaf statistics.}
-Let $W=L/2$ be the number of final internal nodes.
-The leaf protocol consumes their existing masked parent paths and original G/H wires.
-For parent $j$, write $m_{j,i}=\mathbf1[q_i=j]$ and let $b_{j,i}=1-c_{j,i}$ be the right-branch bit held by its selected feature owner.
-Only samples in that parent contribute.
-The owner opens $\hat b_{j,i}=b_{j,i}\oplus r^b_{j,i}$.
-Preprocessing covers both possible owners, so this fresh bit mask can be selected after the split without data-dependent key generation.
-
-Fresh point-function shares, at the parent-path masks, provide correlated coordinates for $m$, $r_gm$, $r_hm$, $r^bm$, $r_gr^bm$, and $r_hr^bm$.
-Queries use $(j-W)\oplus\hat\rho_i$ and evaluate the coordinate block for the public parent and owner.
-With $\omega_{j,i}=1-2\hat b_{j,i}$, right-child membership follows as
+\noindent\textbf{Forward leaf statistics and retained state.}
+For parent $j\in\{0,\dots,L/2-1\}$, its winning owner opens $\hat\gamma_{j,i}=\gamma_{j,i}\oplus r^\gamma_{j,i}$ where $\gamma_{j,i}=1-c_{j,i}$.
+Writing $\omega_{j,i}=1-2\hat\gamma_{j,i}$ makes $\gamma_{j,i}=\hat\gamma_{j,i}+\omega_{j,i}r^\gamma_{j,i}$, so right-leaf membership $m^R_{j,i}=m_{j,i}\gamma_{j,i}$ and leaf-mask corrections are linear in $(m_{j,i},r^\gamma_{j,i}m_{j,i})$.
+$\mathcal D$ prepares $NL$ independent nine-coordinate DPF keys (domain width $D-1$, one per sample, parent, and candidate owner) at $r_{q,i}^{(D-1)}$:
 \begin{equation}
-[m^R_{j,i}]=\hat b_{j,i}[m_{j,i}]+\omega_{j,i}[r^b_{j,i}m_{j,i}].
+(\underbrace{1,r_g,r_h}_{\text{parent \& G/H}},\;
+ \underbrace{r^\gamma,r_gr^\gamma,r_hr^\gamma}_{\text{right-branch lift}},\;
+ \underbrace{r_v^L,\delta_{v,j},\delta_{v,j}r^\gamma}_{\text{reverse leaf mask}}),
+\label{eq:lift-nine-coords}
+\end{equation}
+where $r^L_{v,j},r^R_{v,j}$ are fresh leaf masks and $\delta_{v,j}=r^R_{v,j}-r^L_{v,j}$ (supplementary Section~\ref{supp-sec:supp-protocols}).
+Evaluating the winning owner's key at $j\oplus\hat q_{i,D-1}$ yields
+\begin{equation}
+[m^R_{j,i}]=\hat\gamma_{j,i}[m_{j,i}]+\omega_{j,i}[r^\gamma_{j,i}m_{j,i}],
 \label{eq:lift-right-membership}
 \end{equation}
-The corresponding statistics are
 \begin{equation}
-[G_j^R]=\sum_i\bigl(\hat g_i[m^R_{j,i}]
--\hat b_{j,i}[r_{g,i}m_{j,i}]
--\omega_{j,i}[r_{g,i}r^b_{j,i}m_{j,i}]\bigr),
+[G_j^R]=\sum_{i=1}^{N}\bigl(\hat g_i[m^R_{j,i}]
+-\hat\gamma_{j,i}[r_{g,i}m_{j,i}]
+-\omega_{j,i}[r_{g,i}r^\gamma_{j,i}m_{j,i}]\bigr),
 \label{eq:lift-leaf-stat}
 \end{equation}
-with the analogous formula for $H_j^R$.
-Left statistics follow from parent totals minus right statistics.
-Thus the final private branches produce leaf statistics directly, without extending a separate full leaf-path representation.
-
-\noindent\textbf{Leaf weight computation.}
-The forward pass supplies the leaf statistics; the solver transforms them into the learning-rate-scaled values $v_j=-\eta G_j/(H_j+\lambda)$.
-For a public bound $|G_j|\le\rho H_j$, choose a secret power of two $\beta_j$ and jointly normalize
-$c_j=(H_j+\lambda)\beta_j\in[1/2,1)$ and $n_j=-G_j\beta_j$.
-Then $v_j=\eta n_j/c_j$ and $|n_j|\le\rho c_j$.
-Joint normalization confines the reciprocal approximation to one fixed interval while preserving the quotient.
-A sample-wise logistic bound $|g_i|\le\rho h_i$ also bounds every node aggregate, so the normalized numerator remains bounded as the tree partitions change.
-FSS comparisons against powers of two produce the shared normalization factor; one batched multiplication and truncation applies it to both inputs.
-
-Divide $[1/2,1)$ into $M$ equal intervals with centers $t_k$.
-On interval $k$, approximate the reciprocal by
+analogously for $[H_j^R]$ (left totals follow by subtraction), and retains the preselected-mask correction
 \begin{equation}
-P_k(c)=\frac{3}{t_k}-\frac{3c}{t_k^2}+\frac{c^2}{t_k^3}.
-\label{eq:lift-leaf-poly}
-\end{equation}
-Its relative reciprocal error is $|(c-t_k)/t_k|^3$, giving a cubic decrease in approximation error as the intervals narrow.
-The endpoint pieces extend by the normalization rounding margin.
-Weighted DCFs select the interval's coefficients and evaluate the polynomial on masked $c$~\cite{boyle2021mixedmode}.
-The normalized inputs use compact fixed-point formats, while polynomial accumulation and the final product retain additional precision in a wider ring.
-One 128-bit Beaver product combines $n_j$ and $P_k(c_j)$, and multiplication by the public learning rate completes the leaf value.
-Retaining the intermediate precision concentrates the final rounding in a single output conversion.
-
-That conversion implements an exact signed floor.
-The parties open the masked product once; a DCF on its low part supplies the borrow needed when removing the mask and discarding the fractional bits.
-The correction uses the same opening, so exact truncation adds local evaluation without another online round.
-Signed decoding returns arithmetic shares in the output ring, ready for the prediction update below.
-Supplementary Section~\ref{supp-sec:supp-truncation} gives the scale calculation and decoder construction.
-Under the numerical profile in supplementary Section~\ref{supp-sec:supp-leaf-profile}, normalization, approximation, coefficient quantization, and final floor together contribute fewer than two Q16 output units of error relative to the encoded-input quotient.
-The routing state retained by the forward pass remains available throughout these nonlinear operations.
-
-\noindent\textbf{Prediction update.}
-Let $r^L_{v,j},r^R_{v,j}$ be fresh masks for the two leaf values below parent $j$ and put $d_j=r^R_{v,j}-r^L_{v,j}$.
-Additional point-function coordinates provide $r^L_{v,j}m$, $d_jm$, and $d_jr^bm$.
-During the forward pass, retain $[m_{j,i}]$, $[m^R_{j,i}]$, and
-\begin{equation}
-[R_i]=\sum_j\bigl([r^L_{v,j}m_{j,i}]
-+\hat b_{j,i}[d_jm_{j,i}]
-+\omega_{j,i}[d_jr^b_{j,i}m_{j,i}]\bigr).
+[R_i]=\sum_{j=0}^{L/2-1}\bigl([r^L_{v,j}m_{j,i}]
++\hat\gamma_{j,i}[\delta_{v,j}m_{j,i}]
++\omega_{j,i}[\delta_{v,j}r^\gamma_{j,i}m_{j,i}]\bigr)
 \label{eq:lift-leaf-correction}
 \end{equation}
-These nine coordinates supply the retained routing basis and its correction for the preselected leaf-value masks.
-The masks are independent of the values that the solver will later compute, so the forward pass can prepare the correction before those values are available.
-The solver changes the values attached to leaves; the sample-to-leaf assignment is already fixed by the final splits.
-After solving the leaf values, open $\hat v=v+r_v$ and compute
+alongside $([m_{j,i}],[m^R_{j,i}])$ in this single DPF pass before invoking the leaf solver, because $r^L_{v,j},r^R_{v,j}$ are independent of the unsolved leaf values.
+
+\noindent\textbf{Bounded-error leaf weight solver.}
+Because the public Sigmoid LUT keeps $p_i\in[\epsilon,1-\epsilon]$, logistic derivatives satisfy $|g_i|\le(1/\epsilon)p_i(1-p_i)\le\rho h_i$, preserved by summation as $|G|\le\rho H$ at every leaf (including empty leaves).
+FSS comparisons select a power of two $\mu$ and one batched multiplication/truncation normalizes $c=(H+\lambda)\mu\in[1/2,1)$ and $n=-G\mu$ ($|n|\le\rho c$).
+Partitioning $[1/2,1)$ into $M$ equal intervals with centers $t_k$, we approximate $1/c$ via
 \begin{equation}
-[\Delta z_i]=\sum_j\bigl(\hat v^L_j[m_{j,i}]
-+(\hat v^R_j-\hat v^L_j)[m^R_{j,i}]\bigr)-[R_i].
+P_k(c)=\frac{3}{t_k}-\frac{3c}{t_k^2}+\frac{c^2}{t_k^3},
+\label{eq:lift-leaf-poly}
+\end{equation}
+whose relative error $|(c-t_k)/t_k|^3$ shrinks cubically in $M$ (with endpoint intervals including normalization margin).
+Weighted DCFs evaluate $P_k(c)$ in $\mathbb Z_{2^{\ell'}}$ ($\ell'=2\ell=128$)~\cite{boyle2021mixedmode}; after an exact signed lift of $n$ into $\mathbb Z_{2^{\ell'}}$, one $\ell'$-bit Beaver product computes $nP_k(c)$ and multiplication by public $\eta_{\rm raw}$ yields $Z\in\mathbb Z_{2^{\ell'}}$, confining rounding to a single output conversion.
+Discarding $h$ fractional bits via \emph{exact signed floor} opens $U=(Z+r)\bmod 2^{\ell'}$ once and evaluates an $h$-bit carry DCF on $U\bmod 2^h$ alongside an $(\ell'-h)$-bit signed-decoding DCF on $\lfloor U/2^h\rfloor$ without adding online rounds (supplementary Section~\ref{supp-sec:supp-truncation}), keeping total leaf error strictly below two Q16 units.
+
+\noindent\textbf{Reverse prediction update.}
+Opening $\hat v^L_j=v^L_j+r^L_{v,j}$ and $\hat v^R_j=v^R_j+r^R_{v,j}$ lets each party compute
+\begin{equation}
+[\Delta z_i]=\sum_{j=0}^{L/2-1}\bigl(\hat v^L_j[m_{j,i}]
++(\hat v^R_j-\hat v^L_j)[m^R_{j,i}]\bigr)-[R_i]
 \label{eq:lift-backfill}
 \end{equation}
-Here $\Delta z_i$ is the learning-rate-scaled increment: reconstruction gives the selected $v_j=\eta w_j$.
-The reverse pass uses local linear combinations, without another FSS evaluation or fixed-point multiplication.
-The parent paths and private branches therefore serve both directions across the leaf solver; the retained basis occupies $O(NL)$ ring elements.
+locally without extra FSS calls or multiplications ($O(NL)$ temporary state).
 
 \begin{algorithm}[!t]
 \caption[Leaf Weight Computation and Prediction Update ($\Pi_{\mathsf{Leaf}}$)]{Leaf Weight Computation\\and Prediction Update ($\Pi_{\mathsf{Leaf}}$)}
 \label{alg:lift-leaf}
+\footnotesize
 \begin{algorithmic}[1]
-\REQUIRE Final parent partition and shared totals; owner-private rules and bins; masked tree-level G/H; public $\eta,\lambda$ and solver profile.
-\ENSURE Shared scaled leaf values $[\mathbf v]$ and sample increments $[\Delta\mathbf z]$.
-\STATE Each final split owner evaluates its branch bits and opens $\hat b=b\oplus r^b$.
-\STATE Evaluate the nine-coordinate routing keys at the parent paths, using the selected owner blocks.
-\STATE Form $[m^R]$ and right-leaf G/H by Eqs.~\eqref{eq:lift-right-membership}--\eqref{eq:lift-leaf-stat}; obtain left totals by parent-minus-right.
-\STATE \textbf{Retain} $[m],[m^R],[R_i]$ from Eq.~\eqref{eq:lift-leaf-correction}, using the preselected leaf masks $r_v$.
-\STATE Jointly normalize $-G$ and $H+\lambda$ to shared $n,c$.
-\STATE Evaluate the reciprocal polynomial $P_k(c)$ of Eq.~\eqref{eq:lift-leaf-poly}.
-\STATE Securely lift the signed numerator, multiply it by the polynomial value, and scale once by public $\eta$.
-\STATE Apply exact signed-floor conversion to obtain $[\mathbf v]$.
-\STATE Open $\hat v=v+r_v$ using the same preselected masks.
-\STATE \textbf{Locally compute} $[\Delta\mathbf z]$ from $\hat v$ and the retained state by Eq.~\eqref{eq:lift-backfill}.
-\STATE \textbf{return} $[\mathbf v]$ and $[\Delta\mathbf z]$.
+\REQUIRE Depth-$(D-1)$ paths $\{\hat q_{i,D-1}\}$ and parent totals; owner-private rules; $(\hat{\mathbf g},\hat{\mathbf h})$; public $\eta,\lambda$, and solver profile.
+\ENSURE Shared scaled leaf values $[\mathbf v]$ and increments $[\Delta\mathbf z]$.
+\FORALL{$j\in\{0,\dots,L/2-1\},\;i\in[N]$ \textbf{in parallel}}
+  \STATE $\hat\gamma_{j,i}\gets\mathsf{Open}_{\mathsf{owner}_j^\star}(\gamma_{j,i}\oplus r^\gamma_{j,i})$ \hfill{$\triangleright$ 1 rd}
+  \STATE $\mathbf e_{j,i}\gets\mathsf{DPF.Eval}(k^{\mathrm{leaf}}_{i,j,\mathsf{owner}_j^\star},\,j\oplus\hat q_{i,D-1})$ \hfill{$\triangleright$ \eqref{eq:lift-nine-coords}}
+  \STATE Derive $[m^R_{j,i}],[G_j^R],[H_j^R],[G_j^L],[H_j^L]$ from $\mathbf e_{j,i}$ \hfill{$\triangleright$ \eqref{eq:lift-right-membership}--\eqref{eq:lift-leaf-stat}}
+  \STATE Retain $([m_{j,i}],[m^R_{j,i}],[R_i])$ \hfill{$\triangleright$ \eqref{eq:lift-leaf-correction}}
+\ENDFOR
+\FORALL{leaf with shared totals $([G],[H])$ \textbf{in parallel}}
+  \STATE $[\mu]\gets\mathsf{DCF.Norm}([H]+\lambda)$ \hfill{$\triangleright$ 1 rd}
+  \STATE $([c],[n])\gets\mathsf{TruncMult}(([H]+\lambda,-[G]),[\mu])$ \hfill{$\triangleright$ $O(1)$ rd}
+  \STATE $(\hat c,\hat n)\gets\mathsf{Open}(c+r_c,n+r_n)$ \hfill{$\triangleright$ 1 rd}
+  \STATE $[P_k(c)]\gets\mathsf{DCF.Poly}_{\ell'}(\hat c)$ \hfill{$\triangleright$ \eqref{eq:lift-leaf-poly}}
+  \STATE $[Z]\gets\eta_{\rm raw}\cdot\mathsf{BeaverMult}_{\ell'}(\mathsf{Lift}_{\ell'}([n]),[P_k(c)])$ \hfill{$\triangleright$ 1 rd}
+  \STATE $U\gets\mathsf{Open}((Z+r)\bmod 2^{\ell'})$ \hfill{$\triangleright$ 1 rd}
+  \STATE $[v]\gets\mathsf{DCF.Decode}_{\ell'-h}(\lfloor U/2^h\rfloor)-\mathsf{DCF.Carry}_h(U\bmod 2^h)$
+\ENDFOR
+\STATE $\hat{\mathbf v}\gets\mathsf{Open}(\mathbf v+\mathbf r_v)$ \hfill{$\triangleright$ 1 rd}
+\FORALL{$i\in[N]$ \textbf{in parallel}}
+  \STATE $[\Delta z_i]\gets\sum_{j=0}^{L/2-1}\bigl(\hat v^L_j[m_{j,i}]+(\hat v^R_j-\hat v^L_j)[m^R_{j,i}]\bigr)-[R_i]$
+\ENDFOR
+\RETURN $[\mathbf v]$, $[\Delta\mathbf z]$
 \end{algorithmic}
 \end{algorithm}
 
-\subsection{Putting Everything Together}
+\subsection{Full Training Composition and Complexity}
 \label{sec:lift-composition}
 
-Algorithm~\ref{alg:lift-training} follows the data flow in Fig.~\ref{fig:lift-overview}.
-For $d<D-1$, the selected rules advance the partition at the start of the next histogram call.
-The rules selected at $d=D-1$ enter the leaf protocol, whose shared increments are added to $[\mathbf z^{(t-1)}]$ to form $[\mathbf z^{(t)}]$.
-The next tree computes its derivatives from these updated score shares, refreshes the G/H and path masks, and reuses the masked bin encodings.
+Full $T$-tree training ($\Pi_{\mathsf{LIFT}}$) composes the three protocols per Fig.~\ref{fig:lift-overview}.
+In setup, $P_0$ shares $[\mathbf y]$ and label-prior $[\mathbf z^{(0)}]$, and owners open static $\hat b_{i,f}$ ($O(N\sum_f k_f)$ bits).
+Each tree $t$ evaluates $[\mathbf g],[\mathbf h]$ via the FSS Sigmoid LUT and one Beaver product ($O(1)$ rounds, $O(N\ell)$ bits; supplementary Section~\ref{supp-sec:supp-leaf-profile}), opens $(\hat{\mathbf g},\hat{\mathbf h})$ once ($2N\ell$ bits/party), runs $\Pi_{\mathsf{Agg}}$ and $\Pi_{\mathsf{BestSplit}}$ for $d=0,\dots,D-1$, runs $\Pi_{\mathsf{Leaf}}$ at $d=D-1$, and locally updates $[\mathbf z^{(t)}]\gets[\mathbf z^{(t-1)}]+[\Delta\mathbf z]$.
 
-\begin{algorithm}[!t]
-\caption{Secure GBDT Training ($\Pi_{\mathsf{LIFT}}$)}
-\label{alg:lift-training}
-\begin{algorithmic}[1]
-\REQUIRE Private binned features and labels; public $T,D,\eta,\lambda$, initial scores, and numerical profile.
-\ENSURE Public split owners; owner-private rules and shared learning-rate-scaled leaf values.
-\STATE Initialize $[\mathbf y],[\mathbf z^{(0)}]$ and the fixed masked-bin inputs.
-\FOR{$t=1,\ldots,T$}
-  \STATE Securely compute $[\mathbf g],[\mathbf h]$ from $[\mathbf z^{(t-1)}]$ and $[\mathbf y]$.
-  \STATE Open the freshly masked tree-level G/H.
-  \FOR{$d=0,\ldots,D-1$}
-    \STATE Advance the partition and construct depth-$d$ histograms with Algorithm~\ref{alg:lift-aggregation}.
-    \STATE Select splits with Algorithm~\ref{alg:lift-split-selection}.
-    \IF{$d=D-1$}
-      \STATE Obtain shared leaf values and $[\Delta\mathbf z]$ with Algorithm~\ref{alg:lift-leaf}.
-    \ENDIF
-  \ENDFOR
-  \STATE $[\mathbf z^{(t)}]\gets[\mathbf z^{(t-1)}]+[\Delta\mathbf z]$.
-\ENDFOR
-\STATE \textbf{return} public split owners, owner-private rules, and shared leaf values.
-\end{algorithmic}
-\end{algorithm}
-
-For one tree, let $C=\sum_f B_f$ and $R_\Sigma=K(L-1)$.
-At fixed cryptographic and numerical widths, Table~\ref{tab:lift-cost} summarizes scaling; common Sigmoid/Hessian work is additional.
-Aggregation transmits the original statistics once, $D-1$ new path bits per sample, and the private-factor products needed for path preparation.
-Their per-party cryptographic payload is
+\noindent\textbf{Complexity.}
+With $C=\sum_f B_f$, a depth-$D$ tree has $L-1$ internal nodes and $K(L-1)$ candidates (Table~\ref{tab:lift-cost}, excluding common Sigmoid/Hessian evaluation).
+In $\Pi_{\mathsf{Agg}}$, summing path updates $\sum_{d=1}^{D-1}(2^{d-1}+1)=(L/2-1)+(D-1)$ with one G/H opening gives per-party online communication
 \begin{equation}
-2N\ell+N(D-1)+N(L/2-1)\quad\text{bits/tree}.
+2N\ell+N(D-1)+N(L/2-1)\quad\text{bits/tree},
 \label{eq:lift-aggregation-payload}
 \end{equation}
-In contrast, reopening two G/H vectors at each of the $L/2$ directly computed nodes costs $NL\ell$ bits.
-One-time dataset-dependent masked-bin initialization adds $O(N\sum_f\log B_f)$ bits.
-The leaf protocol exchanges the masked branches before its solver and masked leaf values afterward.
-Batching all nodes at a depth gives one G/H exchange per tree and two exchanges per ordinary partition transition.
-At fixed numerical widths, split scoring and its preprocessed GC use a fixed number of exchanges per depth, and the leaf solver uses a fixed number per tree.
-Thus the three protocols have $O(D)$ sequential online exchanges per tree; candidate count changes local tournament work and message size.
-The common Sigmoid/Hessian computation is performed once per tree.
+versus $NL\ell$ bits when reopening node-specific G/H across $L/2$ nodes~\cite{jiang2024sigbdt}.
+Because $\Pi_{\mathsf{Agg}}$ takes $2D-1$ rounds, $\Pi_{\mathsf{BestSplit}}$ takes constant rounds per depth, and $\Pi_{\mathsf{Leaf}}$ takes constant rounds per tree, $\Pi_{\mathsf{LIFT}}$ requires \emph{$O(D)$ online rounds per tree independent of $K$}.
 
-\begin{table}[t]
+\begin{table}[!t]
 \centering
-\caption{Per-tree communication and local counts at fixed word and security widths. The log grid $q$ and reciprocal segment count $M$ remain explicit.}
+\caption{Per-tree asymptotic complexity of LIFT protocols ($C=\sum_f B_f$, $L=2^D$).}
 \label{tab:lift-cost}
-\small
-\begin{tabular}{@{}lll@{}}
-\hline
-Protocol & Online communication & Local counts\\
-\hline
-$\Pi_{\mathsf{Agg}}$ & $O(ND+NL)$ & $O(NCL)$ terms\\
-$\Pi_{\mathsf{BestSplit}}$ & $O(R_\Sigma)$ & $O(R_\Sigma(\ell+2^q))$\\
-$\Pi_{\mathsf{Leaf}}$ & $O(NL+L)$ & $O(NL+L(M+\ell))$\\
-\hline
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Protocol & Rounds & Online comm. & Local ops & Key size \\
+\midrule
+$\Pi_{\mathsf{Agg}}$ & $O(D)$ & $O(N\ell{+}NL)$ & $O(NCL)$ & $O(NFD(D{+}\log B)\kappa)$ \\
+$\Pi_{\mathsf{BestSplit}}$ & $O(D)$ & $O(KL\ell_s)$ & $O(KL(\ell{+}2^{q_{\log}}))$ & $O(KL(\ell{+}2^{q_{\log}})\kappa)$ \\
+$\Pi_{\mathsf{Leaf}}$ & $O(1)$ & $O(NL{+}L\ell)$ & $O(NL{+}L(M{+}\ell))$ & $O((NLD{+}LM)\kappa)$ \\
+\bottomrule
 \end{tabular}
 \end{table}
 
-The local counts distinguish weighted terms, FSS threshold queries, and fixed-width circuit operations.
-Each node's tournament uses $K-1$ comparisons, arranged in $\lceil\log_2K\rceil$ local circuit levels.
-Preprocessing supplies $NFD$ three-coordinate aggregation keys with domain widths $d+k_f$, the nine-coordinate leaf blocks for each sample, parent, and possible owner, and the score/solver gates for $R_\Sigma$ candidates and $L$ leaves.
-Each key instance uses independent generation randomness; wire masks are reused along the data dependencies specified above.
-Compact keys incur their local Eval cost during online execution.
-Public-domain FSS expansion can move input-independent key evaluation before online execution; shifted queries and weighted reductions remain online.
-For aggregation, full expansion uses $\Theta(NCL\ell)$ bits per party per tree, whereas compact keys trade this storage for online evaluation.
-Leaf material and the retained basis scale as $O(NL)$ at fixed widths.
-These resources are accounted for alongside online time and communication in Section~\ref{sec:experiments}.
+Offline preprocessing generates $NFD$ three-coordinate aggregation DPF keys (domain widths $d+k_f$), $NL$ nine-coordinate leaf DPF keys (domain width $D-1$), and score/solver gates for $K(L-1)$ candidates and $L$ leaves, each with independent key-generation randomness.
+Compact keys trade smaller storage for online DPF tree traversal; alternatively, input-independent public-domain expansion moves DPF traversal offline at $\Theta(NCL\ell)$ bits per tree per party while keeping shifted queries and weighted reductions online.
+Crucially, because tree-level masks are independent across trees, a deployment need expand and retain only one tree at a time ($O(NCL\ell)$ peak RAM, independent of $T$), whereas pre-expanding an entire forest in memory scales linearly with $T$ (Section~\ref{sec:lift-exp-prep}).

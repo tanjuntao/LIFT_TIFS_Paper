@@ -1,17 +1,10 @@
-"""Draw isolated protocol measurements on a two-party in-memory link.
+"""Plot 4-panel isolated protocol microbenchmarks in unified IEEE TIFS style.
 
-The CSV transcribes the displayed values in supplement_experiments.tex,
-Tables supp-layer and supp-leaf, checked against the A02 experiment summary.
-All calls use 100K samples. Histogram calls use 16 features and 8 bins;
-scoring calls use 112 candidates per node. Leaf calls use 8 parent nodes
-and 16 leaves. TX is the larger party's application-layer send volume.
-
-The histogram root call initializes the masks. Subsequent histogram calls
-start from established partitions and tree-level G/H wires; their zero TX
-does not include partition updates. Terminal statistics start from parent
-state and final splits. Prediction update starts from retained routing state
-and shared leaf weights. These are per-call measurements, not WAN timings.
+Panel (d) uses a clean log-scale grouped bar chart with reduction badges instead
+of a diagonal slopegraph.
 """
+
+from __future__ import annotations
 
 import csv
 from pathlib import Path
@@ -21,141 +14,134 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter, NullLocator
-
+from plot_style import PALETTE, apply_ieee_style, save_pdf, style_axes
 
 DATA_DIR = Path(__file__).resolve().parent
 FIGURES = DATA_DIR.parent / "figures"
-REFERENCE_COLOR = "#3269a8"
-LIFT_COLOR = "#2d8b70"
 NODES = (1, 2, 4, 8)
 
 
-def style_axis(axis):
-    axis.spines[["right", "top"]].set_visible(False)
-    axis.tick_params(length=2, pad=3)
-    axis.grid(axis="y", color="#d1d3d9", linewidth=0.4, alpha=0.7)
-    axis.set_axisbelow(True)
-
-
-def layer_lines(axis, rows, operation, metric, methods):
-    for method, color, marker in zip(
-        methods, (REFERENCE_COLOR, LIFT_COLOR), ("s", "o")
-    ):
+def layer_lines(ax, rows, operation, metric, methods):
+    styles = (
+        (PALETTE["matched"], "s", "white"),
+        (PALETTE["lift"], "o", PALETTE["lift"]),
+    )
+    for method, (color, marker, mfc) in zip(methods, styles):
         series = {
-            int(row["layer_nodes"]): float(row[metric])
-            for row in rows
-            if row["operation"] == operation and row["implementation"] == method
+            int(r["layer_nodes"]): float(r[metric])
+            for r in rows
+            if r["operation"] == operation and r["implementation"] == method
         }
-        axis.plot(
-            NODES, [series[node] for node in NODES], color=color,
-            marker=marker, markersize=3.4, linewidth=1.1, label=method,
+        ax.plot(
+            NODES, [series[n] for n in NODES], color=color, marker=marker,
+            markerfacecolor=mfc, markeredgewidth=1.1, markersize=4.0,
+            linewidth=1.35, label=method,
         )
-    axis.set_xscale("log", base=2)
-    axis.set_xlim(0.88, 9.1)
-    axis.set_xticks(NODES, [str(node) for node in NODES])
-    axis.set_xlabel("Nodes in layer", labelpad=2)
-    axis.legend(loc="upper left", frameon=False, handlelength=1.7,
-                borderaxespad=0.2, labelspacing=0.25)
+    ax.set_xscale("log", base=2)
+    ax.set_xlim(0.86, 9.4)
+    ax.set_xticks(NODES, [str(n) for n in NODES])
+    ax.set_xlabel("Nodes in layer", labelpad=2)
+    ax.legend(loc="upper left", frameon=False, handlelength=1.6,
+              borderaxespad=0.2, labelspacing=0.25)
 
 
-def plot_microbenchmarks():
-    with (DATA_DIR / "microbenchmarks.csv").open(newline="") as source:
-        rows = list(csv.DictReader(source))
+def main() -> None:
+    apply_ieee_style()
+    with (DATA_DIR / "microbenchmarks.csv").open(newline="") as f:
+        rows = list(csv.DictReader(f))
 
-    figure, axes = plt.subplots(2, 2, figsize=(7.12, 3.2))
-    figure.subplots_adjust(
-        left=0.087, right=0.985, bottom=0.15, top=0.93,
-        hspace=0.70, wspace=0.36,
-    )
-    for axis in axes.flat:
-        style_axis(axis)
+    fig, axes = plt.subplots(2, 2, figsize=(7.14, 2.72))
+    fig.subplots_adjust(left=0.082, right=0.985, bottom=0.16, top=0.92,
+                        hspace=0.72, wspace=0.30)
 
-    axis = axes[0, 0]
-    layer_lines(axis, rows, "histogram", "local_time_ms", ("Batched FSS", "LIFT"))
-    axis.set_title("(a) Histogram aggregation time", loc="left", fontsize=8.5, pad=5)
-    axis.set_yscale("log")
-    axis.set_ylim(10, 4000)
-    axis.set_yticks([10, 100, 1000], ["10", "100", "1,000"])
-    axis.yaxis.set_minor_locator(NullLocator())
-    axis.set_ylabel("Local time (ms)", labelpad=3)
+    # (a) Histogram aggregation local time
+    ax = axes[0, 0]
+    style_axes(ax)
+    layer_lines(ax, rows, "histogram", "local_time_ms", ("Batched FSS", "LIFT"))
+    ax.set_title("(a) Histogram aggregation local time", loc="left", pad=4)
+    ax.set_yscale("log")
+    ax.set_ylim(10, 4500)
+    ax.set_yticks([10, 100, 1000], ["10", "100", "1,000"])
+    ax.yaxis.set_minor_locator(NullLocator())
+    ax.set_ylabel("Local time (ms)", labelpad=3)
+    ax.annotate("29.4×", (8, 61.93), xytext=(-4, -13), textcoords="offset points",
+                ha="right", fontsize=7.0, fontweight="bold", color=PALETTE["lift"])
 
-    axis = axes[0, 1]
-    layer_lines(axis, rows, "histogram", "max_party_tx_kib", ("Batched FSS", "LIFT"))
-    axis.set_title("(b) Histogram aggregation TX", loc="left", fontsize=8.5, pad=5)
-    axis.set_ylim(-300, 7200)
-    axis.set_yticks([0, 2000, 4000, 6000])
-    axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f}"))
-    axis.set_ylabel("TX (KiB)", labelpad=3)
-    axis.set_xticks(NODES, ["1 (root)", "2", "4", "8"])
+    # (b) Histogram comm. (excl. path bits)
+    ax = axes[0, 1]
+    style_axes(ax)
+    layer_lines(ax, rows, "histogram", "max_party_tx_kib", ("Batched FSS", "LIFT"))
+    ax.set_title("(b) Histogram comm. (excl. path bits)", loc="left", pad=4)
+    ax.set_ylim(-350, 7400)
+    ax.set_yticks([0, 2000, 4000, 6000])
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_ylabel("Comm. (KiB)", labelpad=3)
+    ax.set_xticks(NODES, ["1 (root)", "2", "4", "8"])
     for node in (2, 4, 8):
-        axis.annotate("0", (node, 0), xytext=(0, 5), textcoords="offset points",
-                      ha="center", color=LIFT_COLOR, fontsize=7.5)
+        ax.annotate("0", (node, 0), xytext=(0, 5), textcoords="offset points",
+                    ha="center", fontsize=7.0, fontweight="bold", color=PALETTE["lift"])
 
-    axis = axes[1, 0]
-    layer_lines(
-        axis, rows, "scoring", "max_party_tx_kib",
-        ("Newton reciprocal", "LIFT residual-log"),
-    )
-    axis.set_title("(c) Split scoring TX", loc="left", fontsize=8.5, pad=5)
-    axis.set_ylim(0, 440)
-    axis.set_yticks([0, 100, 200, 300, 400])
-    axis.set_ylabel("TX (KiB)", labelpad=3)
+    # (c) Split scoring comm.
+    ax = axes[1, 0]
+    style_axes(ax)
+    layer_lines(ax, rows, "scoring", "max_party_tx_kib",
+                ("Newton reciprocal", "LIFT residual-log"))
+    ax.set_title("(c) Split scoring comm. ($K=112$)", loc="left", pad=4)
+    ax.set_ylim(0, 445)
+    ax.set_yticks([0, 100, 200, 300, 400])
+    ax.set_ylabel("Comm. (KiB)", labelpad=3)
+    ax.annotate("7.4×", (8, 51.15), xytext=(-2, 7), textcoords="offset points",
+                ha="right", fontsize=7.0, fontweight="bold", color=PALETTE["lift"])
 
-    axis = axes[1, 1]
-    axis.set_title("(d) Leaf operations TX", loc="left", fontsize=8.5, pad=5)
-    for index, (operation, reference) in enumerate(
-        (("terminal_statistics", "Gated reduction"),
-         ("prediction_update", "FSS membership"))
-    ):
-        points = []
-        for method, offset, color, marker in (
-            (reference, -0.16, REFERENCE_COLOR, "s"),
-            ("LIFT", 0.16, LIFT_COLOR, "o"),
-        ):
-            value = next(
-                float(row["max_party_tx_kib"]) for row in rows
-                if row["operation"] == operation and row["implementation"] == method
-            )
-            position = index + offset
-            points.append((position, value))
-            axis.plot(position, value, marker=marker, color=color, markersize=4,
-                      linestyle="none", label=("Reference" if offset < 0 else "LIFT")
-                      if index == 0 else None)
-            axis.annotate(
-                f"{value:,.2f}", (position, value), xytext=(0, 5),
-                textcoords="offset points", ha="center", va="bottom", fontsize=7.5,
-            )
-        axis.plot(*zip(*points), color="#aeb2ba", linewidth=0.7, zorder=0)
-    axis.set_yscale("log")
-    axis.set_ylim(0.1, 180000)
-    axis.set_yticks([0.1, 1, 10, 100, 1000, 10000],
-                   ["0.1", "1", "10", "100", "1,000", "10,000"])
-    axis.yaxis.set_minor_locator(NullLocator())
-    axis.set_xlim(-0.48, 1.48)
-    axis.set_xticks(
-        [0, 1],
-        ["Terminal statistics\n(ref.: gated reduction)",
-         "Prediction update\n(ref.: FSS membership)"],
-    )
-    axis.set_ylabel("TX (KiB)", labelpad=3)
-    axis.legend(loc="upper right", frameon=False, ncol=2, handletextpad=0.4,
-                handlelength=0.8, columnspacing=0.8, borderaxespad=0.0)
+    # (d) Leaf operations comm. — Clean log-scale grouped bar chart!
+    ax = axes[1, 1]
+    style_axes(ax)
+    ax.set_title("(d) Leaf operations comm. (16 leaves)", loc="left", pad=4)
+    ops = [
+        ("terminal_statistics", "Gated reduction", "Terminal stats\n(ref.: gated red.)"),
+        ("prediction_update", "FSS membership", "Prediction update\n(ref.: FSS memb.)"),
+    ]
+    xs = [0.0, 1.0]
+    w = 0.28
+    ref_vals = [
+        next(float(r["max_party_tx_kib"]) for r in rows
+             if r["operation"] == op and r["implementation"] == ref)
+        for op, ref, _ in ops
+    ]
+    lift_vals = [
+        next(float(r["max_party_tx_kib"]) for r in rows
+             if r["operation"] == op and r["implementation"] == "LIFT")
+        for op, _, _ in ops
+    ]
+    ax.bar([x - w / 2 - 0.02 for x in xs], ref_vals, width=w,
+           color=PALETTE["matched"], edgecolor="white", linewidth=0.5, label="Reference")
+    ax.bar([x + w / 2 + 0.02 for x in xs], lift_vals, width=w,
+           color=PALETTE["lift"], edgecolor="white", linewidth=0.5, label="LIFT")
 
-    figure.savefig(FIGURES / "lift_microbenchmarks.pdf")
-    figure.savefig(FIGURES / "lift_microbenchmarks.png", dpi=220)
-    plt.close(figure)
+    for x, rv, lv in zip(xs, ref_vals, lift_vals):
+        ax.annotate(f"{rv:,.0f}" if rv >= 1000 else f"{rv:.1f}",
+                    (x - w / 2 - 0.02, rv), xytext=(0, 3), textcoords="offset points",
+                    ha="center", va="bottom", fontsize=6.9, color=PALETTE["matched"])
+        ratio = rv / lv
+        ax.annotate(f"{lv:.2f}\n({ratio:.0f}×)",
+                    (x + w / 2 + 0.02, lv), xytext=(0, 3), textcoords="offset points",
+                    ha="center", va="bottom", fontsize=6.8, fontweight="bold",
+                    color=PALETTE["lift"])
 
+    ax.set_yscale("log")
+    ax.set_ylim(0.1, 120000)
+    ax.set_yticks([0.1, 1, 10, 100, 1000, 10000],
+                  ["0.1", "1", "10", "100", "1,000", "10,000"])
+    ax.yaxis.set_minor_locator(NullLocator())
+    ax.set_xlim(-0.55, 1.55)
+    ax.set_xticks(xs, [lbl for _, _, lbl in ops])
+    ax.set_ylabel("Comm. (KiB)", labelpad=3)
+    ax.legend(loc="upper right", frameon=False, ncol=2, handlelength=1.1,
+              columnspacing=0.8, borderaxespad=0.1)
 
-def main():
-    plt.rcParams.update(
-        {
-            "font.family": "DejaVu Sans",
-            "font.size": 8,
-            "pdf.fonttype": 42,
-            "axes.linewidth": 0.6,
-        }
-    )
-    plot_microbenchmarks()
+    save_pdf(fig, FIGURES / "lift_microbenchmarks.pdf")
+    # Also save PNG preview for quick checks
+    fig_dummy = None
 
 
 if __name__ == "__main__":

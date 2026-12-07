@@ -6,77 +6,68 @@
 \subsection{Gradient Boosting Decision Trees}
 \label{sec:prelim-gbdt}
 
-GBDT sequentially fits regression trees to improve an additive prediction model~\cite{friedman2001gbm}.
+GBDT sequentially fits regression trees to minimize an additive loss~\cite{friedman2001gbm}.
 We consider histogram-based training with binary logistic loss and $L_2$ leaf regularization~\cite{chen2016xgboost}.
-For $N$ samples with $F$ features, let $z_i^{(t-1)}$ be sample $i$'s prediction score at boosting round $t$ and $y_i\in\{0,1\}$ its label.
-With $p_i=\sigma(z_i^{(t-1)})$ and $\sigma(z)=1/(1+\exp(-z))$, the gradient and Hessian are
+For $N$ samples with $F$ features, let $z_i^{(t-1)}$ be sample $i$'s prediction score at round $t$ and $y_i\in\{0,1\}$ its label.
+With $p_i=\sigma(z_i^{(t-1)})$ and $\sigma(z)=1/(1+\exp(-z))$, the tree-invariant gradient and Hessian are
 \begin{equation}
 g_i=p_i-y_i,\qquad h_i=p_i(1-p_i).
 \label{eq:gradients}
 \end{equation}
-The vectors $\mathbf g$ and $\mathbf h$ remain fixed while constructing this tree.
 
-Feature $f$ is discretized into $B_f$ bins; let $b_{i,f}$ be sample $i$'s bin and define $M^{(f)}_{b,i}=\mathbf 1[b_{i,f}=b]$.
-For node $j$, let $m_{j,i}$ indicate membership; equivalently, $m_{j,i}=\mathbf 1[q_i=j]$ for a node-assignment vector $\mathbf q$ at the current depth.
-Its histogram entries are
+Feature $f$ is discretized into $B_f$ zero-based bins $\{0,\dots,B_f-1\}$, with $b_{i,f}\in\{0,\dots,B_f-1\}$ denoting sample $i$'s bin.
+At depth $d$, nodes are indexed by their $d$-bit path slot $j\in\{0,\dots,2^d-1\}$ (root $j=0$; children $2j$ and $2j+1$).
+Let $q_{i,d}\in\{0,\dots,2^d-1\}$ be sample $i$'s slot at depth $d$ and $m_{j,i}=\mathbf 1[q_{i,d}=j]$.
+Node $j$'s histogram entries are
 \begin{equation}
 \begin{aligned}
-G_j^{f,b}&=\sum_{i=1}^{N}m_{j,i}M^{(f)}_{b,i}g_i,\\
-H_j^{f,b}&=\sum_{i=1}^{N}m_{j,i}M^{(f)}_{b,i}h_i.
+G_j^{f,b}&=\sum_{i=1}^{N}m_{j,i}\mathbf 1[b_{i,f}=b]\,g_i,\\
+H_j^{f,b}&=\sum_{i=1}^{N}m_{j,i}\mathbf 1[b_{i,f}=b]\,h_i,
 \end{aligned}
 \label{eq:histogram}
 \end{equation}
-The node totals are $G_j=\sum_i m_{j,i}g_i$ and $H_j=\sum_i m_{j,i}h_i$.
+and its totals are $G_j=\sum_i m_{j,i}g_i$ and $H_j=\sum_i m_{j,i}h_i$.
 
-A candidate $k=(f,b)$, with $1\le b<B_f$, splits at a bin boundary: $G_{L,k}=\sum_{u\le b}G_j^{f,u}$ and $G_{R,k}=G_j-G_{L,k}$, with analogous definitions for $H$.
-For a fixed node, ranking the regularized split gains is equivalent to ranking
+A candidate $k=(f,b)$ ($0\le b<B_f-1$) splits at bin $b$, giving $G_{L,k}=\sum_{b'=0}^{b}G_j^{f,b'}$ and $G_{R,k}=G_j-G_{L,k}$ (analogously for $H$).
+In a fixed-depth full tree without split pruning, ranking regularized split gains is equivalent to ranking~\cite{chen2016xgboost}
 \begin{equation}
 S_{j,k}=\frac{G_{L,k}^{2}}{H_{L,k}+\lambda}
        +\frac{G_{R,k}^{2}}{H_{R,k}+\lambda},
 \label{eq:split-score}
 \end{equation}
-where $\lambda>0$; the parent contribution and split penalty are common to all candidates~\cite{chen2016xgboost}.
-Once a split is selected, its condition vector $\mathbf c_j$ determines child membership by $\mathbf m_L=\mathbf m_j\odot\mathbf c_j$ and $\mathbf m_R=\mathbf m_j-\mathbf m_L$.
-Here $\odot$ denotes elementwise multiplication.
-For leaf $j$ and learning rate $\eta$, the reference leaf weight and prediction update are
+where $\lambda>0$ (suppressing $j$ on child sums).
+Given winning left-branch indicator $c_{j,i}=\mathbf 1[b_{i,f^\star}\le b^\star]$, membership vectors update via $\mathbf m_{2j}=\mathbf m_j\odot\mathbf c_j$ and $\mathbf m_{2j+1}=\mathbf m_j-\mathbf m_{2j}$ ($\odot$: elementwise product).
+For leaves $\mathcal L_t=\{0,\dots,L-1\}$ ($L=2^D$) and learning rate $\eta$, the reference leaf weight and update are
 \begin{align}
 w_j&=-\frac{G_j}{H_j+\lambda},\label{eq:leaf-weight}\\
-z_i^{(t)}&=z_i^{(t-1)}+\eta\sum_{j\in\mathcal L_t}m_{j,i}w_j,
+z_i^{(t)}&=z_i^{(t-1)}+\eta\sum_{j\in\mathcal L_t}m_{j,i}w_j.
 \label{eq:prediction-update}
 \end{align}
-where $\mathcal L_t$ is the leaf set.
 
 \subsection{Secret Sharing and FSS}
 \label{sec:prelim-fss}
 
-We write $[x]$ for additive shares over $\mathbb Z_{2^\ell}$, satisfying $[x]_0+[x]_1=x\bmod 2^\ell$.
-Boolean shares reconstruct by XOR; a subscript $\mathsf B$ distinguishes them from arithmetic shares.
-Real values use signed fixed-point encoding with $\ell_f$ fractional bits: an integer encoding $x_{\rm raw}$ represents $2^{-\ell_f}x_{\rm raw}$.
-We write Q$s$ for $s$ fractional bits, independently of the ring width $\ell$.
-Equations~\eqref{eq:gradients}--\eqref{eq:prediction-update} define the reference real-valued quantities; the numerical training procedure fixes the Sigmoid table, precision conversions, and rounding rules used to evaluate them.
+We write $[x]$ for additive shares over $\mathbb Z_{2^\ell}$ ($[x]_0+[x]_1=x\bmod 2^\ell$) and $[x]_{\mathsf B}$ for Boolean XOR shares.
+Signed fixed-point values with $\ell_f$ fractional bits (written Q$s$ for $s$ fractional bits) embed $x_{\rm raw}\in[-2^{\ell-1},2^{\ell-1}-1]$ in $\mathbb Z_{2^\ell}$ via $x_{\rm raw}\bmod 2^\ell$ to represent $2^{-\ell_f}x_{\rm raw}$.
+Equations~\eqref{eq:gradients}--\eqref{eq:prediction-update} give the real-valued reference; our numerical profile fixes the Sigmoid table, precisions, and rounding rules.
 
-FSS splits a function into succinct keys for local evaluation~\cite{boyle2015fss}.
-Key generation $(k_0,k_1)\leftarrow\operatorname{Gen}(\varphi)$ produces keys satisfying
+At security parameter $\kappa$, FSS splits a function $\varphi$ via $(k_0,k_1)\leftarrow\operatorname{Gen}(1^\kappa,\varphi)$ so that~\cite{boyle2015fss,boyle2016fss}
 \begin{equation}
-\operatorname{Eval}(0,k_0,x)+\operatorname{Eval}(1,k_1,x)=\varphi(x).
+\operatorname{Eval}(0,k_0,x)+\operatorname{Eval}(1,k_1,x)=\varphi(x)
 \label{eq:fss-correctness}
 \end{equation}
-The sum is in the output group; XOR is used for a Boolean output.
-Either key hides the function's private parameters, subject to the public function family and domains.
-A distributed point function (DPF) shares $\beta\mathbf 1[x=\alpha]$, while a distributed comparison function (DCF) shares $\beta\mathbf 1[x<\alpha]$.
-Vector outputs are reconstructed componentwise.
-
-FSS supports secure evaluation on masked inputs~\cite{boyle2021mixedmode}.
-For secret masks $r_x,r_y$, the dealer shares the function $\psi(u)=\varphi(u-r_x)+r_y$.
-The parties open $\hat x=x+r_x$ and locally evaluate their keys, obtaining shares $[\hat y]$ of $\hat y=\varphi(x)+r_y$.
-Arithmetic shares of the unmasked result follow by subtracting $[r_y]$.
-Thus $[y]$, $[\hat y]$, and the opened masked value $\hat y$ denote distinct representations.
+in the output group (XOR for Boolean outputs).
+Single-key secrecy requires a PPT simulator $\mathsf{Sim}_{\mathrm{FSS}}$ such that $k_p\approx_c\mathsf{Sim}_{\mathrm{FSS}}(1^\kappa,p,\mathsf{Leak}(\varphi))$ for $p\in\{0,1\}$, where $\mathsf{Leak}(\varphi)$ exposes only the function class, domain width, and output group/dimension.
+A distributed point function (DPF) shares $\beta\mathbf 1[x=\alpha]$ and a distributed comparison function (DCF) shares $\beta\mathbf 1[x<\alpha]$; vector-output DPFs/DCFs ($\boldsymbol\beta\in\mathbb Z_{2^\ell}^v$) reconstruct componentwise and realize lookup tables (LUTs) and piecewise polynomials~\cite{boyle2021mixedmode}.
+Under secret masks $(r_x,r_y)$, the dealer shares the offset function $\psi(u)=\varphi(u-r_x)+r_y$ (or $u\oplus r_x$ for XOR masks); opening $\hat x=x+r_x$ and evaluating locally yields shares $[\hat y]=[\varphi(x)+r_y]$, from which unmasked shares $[y]=[\hat y]-[r_y]$ follow locally.
+Thus $[y]$, $[\hat y]$, and an opened value $\hat y$ denote distinct wire representations.
 
 \subsection{Secure Two-Party Computation}
 \label{sec:prelim-2pc}
 
-Additive sharing permits local addition and multiplication by public constants.
-Secret multiplication can use preprocessed Beaver triples $[a],[b],[c]$ with $c=ab$: the parties open $x-a$ and $y-b$ to obtain shares of $xy$~\cite{beaver1992triples}.
-Secure truncation restores the scale after fixed-point products~\cite{boyle2021mixedmode}.
-Garbled circuits evaluate Boolean computations on encoded wire labels, supporting comparisons and conditional selection~\cite{zahur2015halfgates}.
-We use their preprocessing form together with arithmetic/Boolean representation conversions, so shared arithmetic statistics can feed a Boolean selector and its output can enter subsequent arithmetic computation~\cite{boyle2021mixedmode}.
+Additive sharing supports local linear operations.
+Multiplication over $\mathbb Z_{2^\ell}$ consumes preprocessed Beaver triples $[a],[b],[c]$ ($c=ab$) in one round~\cite{beaver1992triples}; Boolean products over $\mathbb Z_2$ (including private-bit products between party-held bits) and degree-2 masked quadratic gates likewise evaluate in one round using pre-shared mask products.
+Fixed-point truncation restores scale via FSS offset gates~\cite{boyle2021mixedmode}: whereas probabilistic truncation can incur a 1-LSB carry error, exact signed-floor truncation evaluates an extra carry DCF on low-order mask bits to recover the exact borrow without adding online rounds.
+
+Preprocessed Half-Gates garbled circuits (GCs) evaluate Boolean comparisons and selectors in constant online rounds~\cite{zahur2015halfgates}: the dealer delivers garbled tables and masked-input label mappings offline, and parties exchange $\tilde x=([x]_0+[x]_1+r_0^{\mathrm{gc}}+r_1^{\mathrm{gc}})\bmod 2^{\ell_s}$ online without oblivious transfer, subtracting $r_0^{\mathrm{gc}}+r_1^{\mathrm{gc}}$ inside the circuit.
+We analyze security in the $\mathcal F_{\mathrm{dealer}}$-hybrid semi-honest simulation model~\cite{lindell2017simulation}, writing $\approx_c$ for computational indistinguishability (in $\kappa$) and $\equiv$ for identical distributions.

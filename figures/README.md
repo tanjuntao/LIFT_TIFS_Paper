@@ -12,7 +12,7 @@
 
 `lift-overview-v4.drawio` 是当前的可编辑图源。正文在双栏通栏位置加载由 draw.io 原生导出的 `lift_overview.pdf`，PDF 内嵌可编辑图源。
 
-图分为 Histogram construction、Split selection 和 Leaf computation 三栏。虚线标出树级 G/H 和叶层秘密路由的复用。内部层通过追加掩码分支位推进到下一层，更新后的预测分数份额从右侧传给下一棵树。
+图分为 Weighted aggregation ($\Pi_{\mathsf{Agg}}$)、Split selection ($\Pi_{\mathsf{BestSplit}}$) 和 Leaf computation ($\Pi_{\mathsf{Leaf}}$) 三栏。虚线标出跨树桶编码、树级 g/h 和叶层秘密路由的复用。内部层通过追加掩码分支位推进到下一层，更新后的预测分数份额从右侧传给下一棵树。
 
 在论文工程根目录运行以下命令导出当前图。
 

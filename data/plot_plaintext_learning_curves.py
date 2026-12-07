@@ -1,102 +1,74 @@
-"""Plot the Q16 plaintext reference's internal-validation learning curves."""
+"""Plot the Q16 plaintext internal-validation learning curves in unified IEEE style."""
+
+from __future__ import annotations
 
 import csv
 from pathlib import Path
 
 import matplotlib
 
-matplotlib.use("pdf")
-
-from matplotlib import pyplot as plt
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 from matplotlib.ticker import FormatStrFormatter
+from plot_style import apply_ieee_style, save_pdf, style_axes
 
+DATA_DIR = Path(__file__).resolve().parent
+FIGURES = DATA_DIR.parent / "figures"
 
 DATASETS = {
-    "breast-cancer": ("Breast cancer", "#0072B2", "o", "-"),
+    "breast-cancer": ("Breast", "#0072B2", "o", "-"),
     "phishing": ("Phishing", "#D55E00", "s", "--"),
-    "a9a": ("a9a", "#009E73", "^", "-."),
+    "a9a": ("a9a", "#0F766E", "^", "-."),
     "cod-rna": ("cod-rna", "#744A90", "D", ":"),
-    "skin_nonskin": ("Skin/Nonskin", "#A36A00", "v", "-"),
-    "covtype.binary": ("Covtype", "#3C3C3C", "P", "--"),
+    "skin_nonskin": ("Skin", "#B45309", "v", "-"),
+    "covtype.binary": ("Covtype", "#334155", "P", "--"),
 }
 METRICS = (
-    ("accuracy", "Accuracy", (0.76, 1.018), (0.80, 0.85, 0.90, 0.95, 1.00)),
-    ("f1", "F1 score", (0.16, 1.058), (0.20, 0.40, 0.60, 0.80, 1.00)),
-    ("roc_auc", "ROC-AUC", (0.85, 1.012), (0.85, 0.90, 0.95, 1.00)),
+    ("accuracy", "Accuracy (%)", (76.0, 102.0), (80, 85, 90, 95, 100)),
+    ("f1", "F1 score (%)", (16.0, 106.0), (20, 40, 60, 80, 100)),
+    ("roc_auc", "ROC-AUC (%)", (85.0, 101.5), (85, 90, 95, 100)),
 )
 
 
-def main():
-    data_dir = Path(__file__).resolve().parent
-    with (data_dir / "plaintext_learning_curves.csv").open(newline="") as source:
-        rows = list(csv.DictReader(source))
+def main() -> None:
+    apply_ieee_style()
+    with (DATA_DIR / "plaintext_learning_curves.csv").open(newline="") as f:
+        rows = list(csv.DictReader(f))
 
-    plt.rcParams.update(
-        {
-            "font.family": "STIXGeneral",
-            "font.size": 9,
-            "axes.titlesize": 9,
-            "xtick.labelsize": 8,
-            "ytick.labelsize": 8,
-            "legend.fontsize": 8,
-            "pdf.fonttype": 42,
-        }
-    )
-    fig, axes = plt.subplots(1, 3, figsize=(7.12, 2.12))
-    fig.subplots_adjust(left=0.062, right=0.990, bottom=0.285, top=0.88, wspace=0.33)
+    fig, axes = plt.subplots(1, 3, figsize=(7.14, 2.12))
+    fig.subplots_adjust(left=0.062, right=0.990, bottom=0.315, top=0.88, wspace=0.30)
 
     for ax, (metric, title, limits, ticks) in zip(axes, METRICS):
+        style_axes(ax)
         for dataset, (label, color, marker, linestyle) in DATASETS.items():
             series = sorted(
-                (row for row in rows if row["dataset"] == dataset and row[metric]),
-                key=lambda row: int(row["trees"]),
+                (r for r in rows if r["dataset"] == dataset and r[metric]),
+                key=lambda r: int(r["trees"]),
             )
             if not series:
                 continue
             ax.plot(
-                [int(row["trees"]) for row in series],
-                [float(row[metric]) for row in series],
-                label=label,
-                color=color,
-                linestyle=linestyle,
-                linewidth=1.12,
-                marker=marker,
-                markersize=3.7,
-                markerfacecolor="white",
-                markeredgewidth=0.95,
+                [int(r["trees"]) for r in series],
+                [100.0 * float(r[metric]) for r in series],
+                label=label, color=color, linestyle=linestyle,
+                linewidth=1.2, marker=marker, markersize=3.8,
+                markerfacecolor="white", markeredgewidth=1.0,
             )
-
-        ax.set_title(title, pad=5)
+        ax.set_title(title, loc="left", pad=4)
         ax.set_xlim(7, 53)
         ax.set_xticks([10, 30, 50])
         ax.set_ylim(limits)
         ax.set_yticks(ticks)
-        ax.yaxis.set_major_formatter(FormatStrFormatter("%.2f"))
-        ax.grid(axis="y", color="#D5D7DA", linewidth=0.45)
-        ax.set_axisbelow(True)
-        ax.tick_params(length=2.5, width=0.5, pad=2)
-        for edge in ("top", "right"):
-            ax.spines[edge].set_visible(False)
-        for edge in ("left", "bottom"):
-            ax.spines[edge].set_linewidth(0.6)
+        ax.yaxis.set_major_formatter(FormatStrFormatter("%d"))
 
-    fig.supxlabel("Number of trees", y=0.136, fontsize=9)
+    fig.supxlabel("Number of trees ($T$)", y=0.135, fontsize=8.0)
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(
-        handles,
-        labels,
-        loc="lower center",
-        ncol=6,
-        bbox_to_anchor=(0.5, 0.015),
-        frameon=False,
-        handlelength=2.2,
-        columnspacing=1.35,
+        handles, labels, loc="lower center", ncol=5,
+        bbox_to_anchor=(0.5, 0.01), frameon=False,
+        handlelength=2.0, columnspacing=1.35, fontsize=7.4,
     )
-    fig.savefig(
-        data_dir.parent / "figures" / "plaintext_learning_curves.pdf",
-        metadata={"CreationDate": None, "ModDate": None},
-    )
-    plt.close(fig)
+    save_pdf(fig, FIGURES / "plaintext_learning_curves.pdf")
 
 
 if __name__ == "__main__":

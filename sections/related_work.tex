@@ -3,31 +3,44 @@
 \section{Related Work}
 \label{sec:related-work}
 
-\noindent\textbf{Secure vertical tree boosting.}
-Homomorphic encryption, secret sharing, and their combinations enable collaborative boosting through protected gradient aggregation and split evaluation~\cite{cheng2021secureboost,wu2020pivot,fang2021largescalexgb,zhao2023sgboost,xu2025sgboostplus,lu2023squirrel}.
-Related protocols address surrogate gain evaluation and anonymous record alignment~\cite{han2025securexgb,huang2026anongbdt}.
-Gibbon~\cite{li2025gibbon} accelerates two-party GBDT training with secure sequenced binary matrix--vector multiplication, reusing a private bucket matrix across adaptively generated gradient vectors.
-Its split selector compares fractional gains through cross products in a winner tree.
-LIFT combines the static bucket information with an evolving secret partition and tree-level gradient and Hessian encodings.
-Its residual-log representation retains the regularized candidate ordering before approximation and maps the resulting scores to a fixed-width selector.
+Table~\ref{tab:related-comparison} positions LIFT against representative secure tree-training frameworks.
 
-\noindent\textbf{FSS-based tree learning.}
-FSS supports private tree learning from vertical decision trees to boosted ensembles~\cite{chen2023privdt,song2026prixgb}.
-SiGBDT~\cite{jiang2024sigbdt} provides FSS protocols for histograms, Argmax, and node splitting: its histogram construction combines reusable masked bucket selectors with node-specific gradient and Hessian payloads, and its selection uses an FSS tournament.
-Guard-GBDT~\cite{song2025guardgbdt} combines lookup tables for approximate Sigmoid and leaf weights with a division-free gain surrogate and narrow aggregation messages.
-FSS-DT~\cite{song2026fssdt} develops a division-free classification-tree criterion and accelerates distributed comparisons through 0/1 encoding and early termination.
-LIFT targets the dependencies between boosting stages: it carries the original G/H encodings through internal-node aggregation, connects residual scoring directly to selection, and retains the final partition through leaf solving and prediction update.
+\begin{table*}[!t]
+\caption{Comparison of representative secure tree-training frameworks ($K$ candidates/node, depth $D$, $L=2^D$ leaves).}
+\label{tab:related-comparison}
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{0.92}
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}lllllll@{}}
+\toprule
+Framework & Setting & Task & Primitives & Online rounds/tree & Cross-stage state reuse & Split scoring \& fidelity \\
+\midrule
+SecureBoost~\cite{cheng2021secureboost} & 2PC & GBDT & Paillier HE & $O(L)$ & None (leaks G/H) & Exact (plaintext) \\
+Squirrel~\cite{lu2023squirrel} & 2PC & GBDT & RLWE + OT/SS & $O(D\log K)$ & None & Exact (secure div.) \\
+Gibbon~\cite{li2025gibbon} & 2PC & GBDT & RLWE + GC/COT & $O(D\log K)$ & Static bucket matrix & Exact (cross-prod.) \\
+SiGBDT~\cite{jiang2024sigbdt} & 2PC+TD & GBDT & FSS + SS & $O(D\log K)$ & Masked bins & Iterative div.\ (no bound) \\
+Guard-GBDT~\cite{song2025guardgbdt} & 2PC+TD & GBDT & FSS + LUT + SS & $O(D\log K)$ & None & Surrogate (unbounded) \\
+ESecDT~\cite{zhao2026esecdt} & 3PC & DT & FSS + RSS & $O(D\log K)$ & GroupSum (linear) & Exact (div.-free Gini) \\
+FSS-DT~\cite{song2026fssdt} & 2PC+TD & DT & FSS + 0/1 enc. & $O(D\log K)$ & None & Exact (div.-free Gini) \\
+\textbf{LIFT (ours)} & \textbf{2PC+TD} & \textbf{GBDT} & \textbf{FSS + GC32 + SS} & $\mathbf{O(D)}$ & \textbf{Tree G/H + path + leaf} & \textbf{Res.-log (bounded)} \\
+\bottomrule
+\end{tabular}
+\end{table*}
 
-\noindent\textbf{Layer-wise training and secret grouping.}
-Oblivious sorting, discretization, and grouped representations support secure tree training~\cite{abspoel2021continuous,adams2022ensembles,hamada2023grouped}.
-Subsequent frameworks improve regrouping, share conversions, and GPU execution~\cite{lin2024ents,bhardwaj2024securetrees,wang2025xgt}; NodeGuard reuses fixed bucket information for secure GBDT aggregation~\cite{dai2024nodeguard}.
-ESecDT~\cite{zhao2026esecdt} combines FSS-derived group indicators with replicated secret sharing in a three-party setting.
-Its GroupSum and GroupPrefixSum reuse indicators across payloads, and GroupSum returns each group's aggregate to its members.
-LIFT develops this connection between aggregation and member-wise output for two-party boosting: the final owner-private branch determines leaf statistics, and the same retained routing basis delivers the values produced by the intervening nonlinear leaf solver.
+\noindent\textbf{HE- and hybrid-MPC-based vertical GBDT.}
+Early vertical boosting systems such as SecureBoost~\cite{cheng2021secureboost}, VF2Boost~\cite{fu2021vf2boost}, and FederBoost~\cite{tian2024federboost} expose intermediate gradient sums or bucket orderings to the label holder.
+Subsequent hybrid HE/MPC systems hide intermediate statistics under simulation security via Paillier/RLWE ciphertexts, secret sharing, and OT~\cite{wu2020pivot,fang2021largescalexgb,lu2023squirrel}, while related efforts explore lightweight encryption, outsourced training, surrogate gains, or anonymous alignment~\cite{zhao2023sgboost,xu2025sgboostplus,han2025securexgb,huang2026anongbdt}.
+Among dealerless 2PC protocols, Gibbon~\cite{li2025gibbon} reuses a static encrypted bucket matrix and evaluates splits via cross-product comparisons, yet still incurs heavy ciphertext bandwidth, $O(D\log K)$ selection rounds, and per-depth membership updates; LIFT instead trades input-independent preprocessing for tree-level G/H reuse and constant-round 32-bit GC selection.
 
-\noindent\textbf{FSS primitives and composition.}
-Mixed-mode and fixed-point FSS, secure sorting and selection, and neural-network systems supply nonlinear evaluation and representation conversion~\cite{boyle2021mixedmode,agarwal2024fssselection,jawalkar2024orca,gupta2024sigma}.
-PriVDT uses hidden normalization and approximate division~\cite{chen2023privdt}; recent work develops function fusion and repeated evaluation~\cite{ma2026fusefss,song2026streamingfss}.
-LIFT coordinates these tools around secret-partition reuse.
-The resulting protocols couple weighted aggregation, bounded residual scoring with a preprocessed 32-bit garbled-circuit selector, and bidirectional leaf routing with a mixed-width solver.
-This organization reduces repeated wide-payload transmissions and dependent online exchanges, with numerical guarantees for split ranking and leaf values.
+\noindent\textbf{FSS-based tree and GBDT training.}
+FSS and mixed-mode offset gates~\cite{boyle2015fss,boyle2016fss,boyle2021mixedmode} underpin low-round neural-network and selection protocols~\cite{jawalkar2024orca,gupta2024sigma,agarwal2024fssselection,ma2026fusefss}.
+In tree learning, PriVDT~\cite{chen2023privdt} and FSS-DT~\cite{song2026fssdt} target classification decision trees rather than second-order GBDTs.
+For vertical GBDTs, SiGBDT~\cite{jiang2024sigbdt}, NodeGuard~\cite{dai2024nodeguard}, and PriXGB~\cite{song2026prixgb} reuse masked bin selectors for histograms but still reopen node-level G/H payloads ($O(NL\ell)$ bits/tree) and run $O(\log K)$-round tournaments; Guard-GBDT~\cite{song2025guardgbdt} avoids split division via an unbounded surrogate gain at the cost of $O(NKL)$ per-candidate membership products.
+LIFT unifies all three stages around secret-partition reuse, while orthogonal advances in distributed 2PC FSS key generation and streaming evaluation~\cite{doerner2017floram,boyle2019silentot,guo2023halftree,xing2025dfss,song2026streamingfss} directly complement LIFT's offline phase.
+
+\noindent\textbf{MPC layer-wise trees and secret grouping.}
+Complementary MPC tree trainers rely on oblivious sorting and grouped representations~\cite{abspoel2021continuous,adams2022ensembles,hamada2023grouped}, with recent 3PC and GPU frameworks accelerating regrouping and batched evaluation~\cite{lin2024ents,bhardwaj2024securetrees,wang2025xgt}.
+In the 3PC replicated-sharing model, ESecDT~\cite{zhao2026esecdt} uses FSS group indicators so a linear GroupSum primitive aggregates statistics and returns results to group members.
+LIFT operates in the stricter 2PC setting without an honest majority and carries its retained leaf routing basis across a \emph{nonlinear} regularized leaf solver via one nine-coordinate DPF pass, avoiding separate forward and reverse membership passes.
+Table~\ref{tab:related-comparison} highlights how combining tree-level payload reuse, bounded residual-log GC selection, and bidirectional leaf routing reduces online interaction from $O(D\log K)$ to $O(D)$ rounds per tree.
