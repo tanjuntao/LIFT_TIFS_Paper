@@ -1,0 +1,112 @@
+sections/background.tex
+  s_2d25bccea6015f::t_1044c856ca88fb 69-73
+supplement.tex
+  s_2d25bccea6015f::t_14eec8d472953c 20
+sections/security_analysis.tex
+  s_2d25bccea6015f::t_cb4d65e97afa50 29
+  s_2d25bccea6015f::t_d06bb31a32c98a 78
+  s_2d25bccea6015f::t_1044c856ca88fb 9,16,18,28,33
+sections/intro.tex
+  s_2d25bccea6015f::t_acf245fd996e71 11-18,20-21,23-24,26-29,31
+  s_2d25bccea6015f::t_14eec8d472953c 19,22,34
+  s_50fb7b6f0892cd::t_d502f196a5a765 35-36
+sections/related_work.tex
+  s_2d25bccea6015f::t_acf245fd996e71 40,46
+  s_2d25bccea6015f::t_14eec8d472953c 45
+sections/problem_and_threat_model.tex
+  s_2d25bccea6015f::t_4d7360d4228346 44,56-57
+sections/method.tex
+  s_2d25bccea6015f::t_f57ba4880d1d66 150,160
+  s_2d25bccea6015f::t_31c8ec86014150 118,151,182,313
+sections/abstract.tex
+  s_2d25bccea6015f::t_56d1217e2f4ed0 5
+  s_2d25bccea6015f::t_acf245fd996e71 4
+  s_2d25bccea6015f::t_8446973aa80e7a 6-7
+sections/experiments.tex
+  s_2d25bccea6015f::t_8446973aa80e7a 16,108,134-135
+  s_2d25bccea6015f::t_7e9da7776c1c49 35,156,166
+  s_2d25bccea6015f::t_23ec3d5b6647f2 29,136-137,211
+  s_2d25bccea6015f::t_260950c1cd84bf 172,212
+  s_2d25bccea6015f::t_4d7360d4228346 18,26-27,30,49,71,81,144,151,157,161-162,165,167,170-171,179,194,198,200,202-205,218-219,222-223
+  s_50fb7b6f0892cd::t_c2effe38bb359c 28,56,58-59,61,64,73-75,83-88,91-95,180,184-188,210
+sections/supplement_experiments.tex
+  s_2d25bccea6015f::t_56d1217e2f4ed0 6
+  s_2d25bccea6015f::t_4d7360d4228346 13-14,23,31,36,42,49-50,57,60,88,91,94-95,98,100-103,108,112,116-117,132,134-135
+  s_2d25bccea6015f::t_23ec3d5b6647f2 38-39
+  s_2d25bccea6015f::t_8446973aa80e7a 137
+  s_50fb7b6f0892cd::t_c6f7619b8613ae 37,109,133,136
+sections/supplement_protocols.tex
+  s_2d25bccea6015f::t_f8eaaba9b1d885 32-41
+sections/supplement_numerics.tex
+  s_2d25bccea6015f::t_5bff3aeb3fd0d2 29,37-50,126,134
+sections/frontmatter.tex
+  s_2d25bccea6015f::t_14eec8d472953c 3
+sections/supplement_security.tex
+  s_2d25bccea6015f::t_cb4d65e97afa50 46,95,98
+  s_2d25bccea6015f::t_9661e6fdc4958f 5,8-18,22-23,34,40-45,47-50,52-84,86-87,90,93-94,96-97,108-109
+  s_2d25bccea6015f::t_e07213c449662d 104,106
+  s_2d25bccea6015f::t_386c4f5b10b691 7,39,88
+  s_2d25bccea6015f::t_5d81575682edb9 20-21,25,29-33,35,51,85,99-103,105,107
+sections/conclusion.tex
+  s_2d25bccea6015f::t_acf245fd996e71 6-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e6164c8c1674e29f3654d5af7da44005c69f7e13",
+  "prompts": {},
+  "sessions": {
+    "s_2d25bccea6015f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25491-dd07-7683-84f3-7e89fc1717a9",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "tanjuntao <iamtanjuntao@gmail.com>"
+    },
+    "s_50fb7b6f0892cd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25de8-3fc0-73f0-b13a-38f50237902a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "tanjuntao <iamtanjuntao@gmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_07754647e41213": 5,
+    "t_1044c856ca88fb": 1,
+    "t_14eec8d472953c": 13,
+    "t_229977c024535a": 1,
+    "t_23ec3d5b6647f2": 5,
+    "t_260950c1cd84bf": 5,
+    "t_2ac77249f736ad": 5,
+    "t_31c8ec86014150": 5,
+    "t_386c4f5b10b691": 1,
+    "t_49c4a7e5e6a217": 5,
+    "t_4d7360d4228346": 5,
+    "t_56d1217e2f4ed0": 14,
+    "t_5b6d84188d47f2": 5,
+    "t_5bff3aeb3fd0d2": 5,
+    "t_5d81575682edb9": 1,
+    "t_7e9da7776c1c49": 5,
+    "t_8446973aa80e7a": 14,
+    "t_93842f660ca960": 5,
+    "t_9661e6fdc4958f": 1,
+    "t_975170b15c9790": 1,
+    "t_a67e334c4e3510": 1,
+    "t_acf245fd996e71": 13,
+    "t_b27634e9e92e78": 5,
+    "t_b9b5168f74cd6d": 14,
+    "t_cb4d65e97afa50": 1,
+    "t_d06bb31a32c98a": 5,
+    "t_d961abaa8f82f5": 1,
+    "t_df17d566304e1f": 5,
+    "t_e07213c449662d": 1,
+    "t_ec2d999081290e": 1,
+    "t_ece475656db372": 1,
+    "t_f57ba4880d1d66": 5,
+    "t_f8eaaba9b1d885": 1,
+    "t_ffb56b09d2adf2": 1
+  }
+}
