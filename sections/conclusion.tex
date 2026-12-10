@@ -3,10 +3,7 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-We presented LIFT, a two-party secure vertical GBDT framework built around secret-partition reuse.
-By separating wide, tree-invariant statistical payloads from compact, incrementally maintained partition state—while matching bounded residual-log split scoring to a constant-round preprocessed garbled-circuit selector and retaining a single leaf routing basis across a nonlinear leaf solver—LIFT eliminates both repeated node-level payload openings and logarithmic-round split tournaments.
-We formalized $\mathcal F_{\mathsf{LIFT}}$, proved semi-honest simulation security under a one-time-opening invariant, and established exact aggregation and routing alongside explicit split-ranking and leaf-value error bounds.
-Empirically, LIFT delivers substantial WAN latency and communication reductions over prior vertical GBDT systems and a matched FSS control while matching centralized XGBoost accuracy across diverse binary benchmarks and scaling smoothly to large workloads.
-
-LIFT currently targets fixed-depth binary logistic trees in the trusted-dealer preprocessing model, trading input-independent offline keys for low WAN latency, low online CPU, and compact active-online memory.
-Promising directions for future work include replacing the trusted dealer with distributed 2PC key generation, adopting memory-bounded streaming key expansion and evaluation, generalizing the leaf-solver ratio bound to regression and multi-class boosting with oblivious pruning, and extending security to malicious adversaries.
+LIFT reduces the volume and sequential depth of communication in secure vertical GBDT training.
+With \emph{secret-partition reuse}, the parties extend masked paths while keeping the same derivative encodings throughout a tree. At the leaves, they use one secret assignment to aggregate statistics and return the solved values to samples. This makes the prediction update local even though the leaf solver is nonlinear.
+Residual-log scoring complements this design by allowing a preprocessed GC to select a split in constant online rounds per depth, giving $O(D)$ rounds for a depth-$D$ tree.
+On the default WAN-B workload with cached preprocessing material, LIFT takes 13.02~s/tree and sends 5.17~MiB/tree at the larger sender, compared with 53.06~s/tree and 38.81~MiB/tree for the matched FSS control.

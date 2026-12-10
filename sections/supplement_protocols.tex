@@ -29,6 +29,16 @@ Suppressing the encoding bars, the masked outputs are computed locally as
 \end{equation}
 All secret mask products are pre-shared with fresh additive splittings; parent masks $(r_Q,r_G)$ are shared across a node's $K$ candidates, while candidate and output masks are fresh. Reconstruction yields $\Delta=QG_L-Ga_L$ and $V=a_L(Q-a_L)=a_La_R$.
 
+\subsection{Dense Mantissa Lookup and Zero Selection}
+\label{sec:supp-dense-score}
+Let $q=q_{\log}$, $B=2^q$, and write $J_x\in\mathbb Z_B$ for the $q$ mantissa bits of the normalized operand $x\in\{|\bar\Delta|,\bar V\}$. Put $b=\mathbf 1[\bar\Delta\ne0]$ and let $s_0=-2^{\ell_s-1}$. The numerator log circuit returns $L_\Delta=0$ at zero and the encoded log otherwise. The denominator returns $L_V=\mathcal L_q(\bar V)$. The dealer samples independent shifts $\xi_\Delta,\xi_V\leftarrow\mathbb Z_B$ and $w\leftarrow\mathbb Z_{2^\ell}$ for each candidate. For each operand it shares the rotated mantissa table entry at every position $t$, whose clear value is the public lookup coefficient at $(t-\xi_x)\bmod B$. For the denominator it also shares each entry multiplied by $w$, using a fresh additive splitting. A weighted exponent DCF with payload $w$, together with the denominator's weighted table, gives $[wL_V]$ under the same fixed-point scaling as $L_V$.
+
+To derive index shares, write $s=61-q$ in the default profile and $y=u+r_u\pmod{2^{64}}$ for the opened normalized operand. The parties take bits $s,\ldots,s+q-1$ of $y$, subtract shares of the same bits of $r_u$ and of the borrow $\mathbf 1[(y\bmod 2^s)<(r_u\bmod 2^s)]$, and add $[\xi_x]$ modulo $B$. A DCF supplies the borrow. This gives shares of $I_x=(J_x+\xi_x)\bmod B$. In one exchange the parties open $b+w$ in the arithmetic ring and $(I_\Delta,I_V)$ as two $q$-bit indices. They evaluate their table shares at the public indices. The score shares represent
+\[
+2L_\Delta-(b+w)L_V+wL_V+(1-b)s_0.
+\]
+For a nonzero residual this is Eq.~\maineqref{eq:lift-encoded-score}; at zero it yields $s_0$. The weighted exponent DCF reuses the denominator's masked input and has independent key-generation coins. The low-bit carry uses the existing normalized opening. Each table index is opened once.
+
 \subsection{The Leaf Routing Basis}
 For a depth-$(D-1)$ parent $j\in\{0,\dots,L/2-1\}$, put $m_{j,i}=\mathbf1[q_{i,D-1}=j]$, right-branch bit $\gamma_{j,i}=1-c_{j,i}$, and leaf-mask difference $\delta_{v,j}=r^R_{v,j}-r^L_{v,j}$. The nine-coordinate vector DPF (Eq.~\maineqref{eq:lift-nine-coords}) carries payload
 \begin{equation}

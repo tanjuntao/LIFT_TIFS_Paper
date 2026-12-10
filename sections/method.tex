@@ -115,8 +115,7 @@ For $d>0$, right-child histograms ($2j+1$) follow by subtracting left children (
 \label{sec:lift-split}
 
 Evaluating Eq.~\eqref{eq:split-score} directly requires per-candidate secure division~\cite{jiang2024sigbdt} or wide cross-product comparisons in an $O(\log K)$-round tournament~\cite{li2025gibbon}.
-Crucially, taking $\log_2$ of Eq.~\eqref{eq:split-score} directly is blocked because $S_{j,k}$ is a \emph{sum} of two fractions.
-$\Pi_{\mathsf{BestSplit}}$ breaks this barrier via an exact algebraic factorization that collapses the sum into a single monomial ratio, enabling bounded $\ell_s$-bit log-domain scoring and direct ingestion into a constant-round preprocessed GC tournament (Algorithm~\ref{alg:lift-split-selection}).
+The two fractions in Eq.~\eqref{eq:split-score} share node statistics. Isolating their candidate-dependent term gives a single ratio whose logarithm fits the input width of a preprocessed GC (Algorithm~\ref{alg:lift-split-selection}).
 
 \noindent\textbf{Gain reformulation.}
 For candidate $k$ at node $j$, set $a_L=H_{L,k}+\lambda$, $a_R=H_{R,k}+\lambda$, $Q_j=a_L+a_R=H_j+2\lambda$, and
@@ -148,6 +147,8 @@ s_{j,k}=2\mathcal L_{q_{\log}}(|\bar\Delta_{j,k}|)-\mathcal L_{q_{\log}}(\bar V_
 \end{equation}
 A DPF zero test $\mathbf 1[\bar\Delta_{j,k}=0]$ on $\widehat\Delta_{j,k}$ and one masked multiplex map zero residuals to the sentinel $-2^{\ell_s-1}$ strictly below all nonzero scores.
 
+The measured scorer implements the same staircase with shifted lookup tables. For each normalized input the parties derive shares of its $q_{\log}$-bit mantissa index using a low-bit carry comparison. They open the two masked indices together with the masked nonzero predicate. Independent additive shares of the shifted tables give the log values and the weighted denominator term used to select the sentinel. These three openings implement the last score-selection round of Algorithm~\ref{alg:lift-split-selection}. Supplementary Sections~\ref{supp-sec:supp-dense-score} and~\ref{supp-sec:supp-full-simulation} give the table construction and simulate these messages.
+
 \noindent\textbf{Direct narrow-ring-to-GC handoff.}
 Because $(\bar\Delta_{j,k},\bar V_{j,k})$ are bounded, every valid score and sentinel fits in a signed $\ell_s$-bit integer (e.g., $\ell_s=32$ for $\ell=64$), so local projection modulo $2^{\ell_s}$ is exact.
 To avoid an arithmetic-to-Boolean conversion, $P_p$ applies a fresh dealer mask $r_p^{\mathrm{gc}}\in\mathbb Z_{2^{\ell_s}}$:
@@ -156,7 +157,7 @@ To avoid an arithmetic-to-Boolean conversion, $P_p$ applies a fresh dealer mask 
 \label{eq:lift-gc-input}
 \end{equation}
 and exchanges $\tilde s_p$ (piggybacked on the scoring confirmation frame in our runtime to save a WAN round).
-The preprocessed GC absorbs $(\tilde s-r_0^{\mathrm{gc}}-r_1^{\mathrm{gc}})\bmod 2^{\ell_s}$ internally to recover $s$ and runs a balanced tournament over all $K$ candidates in public order with tolerance $\tau_{\rm raw}$: the right candidate wins iff $s_R>s_L+\tau_{\rm raw}$ (sign-extended by one bit to $\ell_s+1$ bits to prevent overflow), ensuring deterministic tie-breaking even when all residuals vanish.
+For input to the circuit, $P_0$ selects the active labels for $(\tilde s_0+\tilde s_1-r_0^{\rm gc})\bmod 2^{\ell_s}$. The evaluator $P_1$ also holds the dealer's fixed active labels for $-r_1^{\rm gc}$. The circuit adds these two words modulo $2^{\ell_s}$ to recover the encoded score and runs a deterministic left-to-right tolerance tournament over the $K$ candidates in fixed public order $(0,\dots,K-1)$ (height $h_{\rm tour}=\lceil\log_2 K\rceil$): each round pairs consecutive survivors $(2r,2r+1)$, keeping the right candidate iff $s_R>s_L+\tau_{\rm raw}$ (sign-extended by one bit to $\ell_s+1$ bits to prevent overflow), while an unmatched last survivor when the round count is odd advances directly by a bye without padding, fixing the comparison order for non-power-of-two $K$ and ensuring deterministic tie-breaking even when all residuals vanish.
 Unlike an FSS winner tree requiring $\lceil\log_2 K\rceil$ sequential online rounds, the preprocessed GC resolves all $K-1$ comparisons in $O(1)$ rounds per depth independent of $K$, revealing the winning owner publicly and the winning index solely to that owner.
 
 \begin{algorithm}[!t]
@@ -178,7 +179,7 @@ Unlike an FSS winner tree requiring $\lceil\log_2 K\rceil$ sequential online rou
   \STATE $\tilde s_{j,k}\gets\mathsf{Open}((\tilde s_{j,k,0}+\tilde s_{j,k,1})\bmod 2^{\ell_s})$ \hfill{$\triangleright$ 1 rd}
 \ENDFOR
 \FORALL{depth-$d$ node $j$ \textbf{in parallel}}
-  \STATE $(\mathsf{owner}_j^\star,k_j^\star)\gets\mathsf{GC.Tour}_{\ell_s}(\{\tilde s_{j,k}\}_{k=1}^K,\tau_{\rm raw})$ \hfill{$\triangleright$ $O(1)$ rd}
+  \STATE $(\mathsf{owner}_j^\star,k_j^\star)\gets\mathsf{GC.Tour}_{\ell_s}(\{\tilde s_{j,k}\}_{k=0}^{K-1},\tau_{\rm raw})$ \hfill{$\triangleright$ $O(1)$ rd}
 \ENDFOR
 \RETURN public $\{\mathsf{owner}_j^\star\}$ and owner-private $\{k_j^\star\}$
 \end{algorithmic}
@@ -309,4 +310,4 @@ $\Pi_{\mathsf{Leaf}}$ & $O(1)$ & $O(NL{+}L\ell)$ & $O(NL{+}L(M{+}\ell))$ & $O((N
 
 Offline preprocessing generates $NFD$ three-coordinate aggregation DPF keys (domain widths $d+k_f$), $NL$ nine-coordinate leaf DPF keys (domain width $D-1$), and score/solver gates for $K(L-1)$ candidates and $L$ leaves, each with independent key-generation randomness.
 Compact keys trade smaller storage for online DPF tree traversal; alternatively, input-independent public-domain expansion moves DPF traversal offline at $\Theta(NCL\ell)$ bits per tree per party while keeping shifted queries and weighted reductions online.
-Crucially, because tree-level masks are independent across trees, a deployment need expand and retain only one tree at a time ($O(NCL\ell)$ peak RAM, independent of $T$), whereas pre-expanding an entire forest in memory scales linearly with $T$ (Section~\ref{sec:lift-exp-prep}).
+Crucially, because tree-level masks are independent across trees, a deployment can algorithmically expand and retain one tree at a time ($O(NCL\ell)$ working-set RAM, independent of $T$), whereas our benchmark harness pre-expands the full forest in memory, which scales linearly with $T$ (Section~\ref{sec:lift-exp-prep}).
