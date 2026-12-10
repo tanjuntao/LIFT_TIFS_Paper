@@ -1,0 +1,56 @@
+data/parameter_study.csv
+  s_50fb7b6f0892cd::t_f51cec1c0884ef 2-17
+data/sample_scaling.csv
+  s_50fb7b6f0892cd::t_f51cec1c0884ef 1-26
+sections/supplement_experiments.tex
+  s_50fb7b6f0892cd::t_34516d57f91c53 22,83,86,89-90,93,95-98,104,126,140
+sections/abstract.tex
+  s_50fb7b6f0892cd::t_34516d57f91c53 11-12
+data/real_wan_runs.csv
+  s_50fb7b6f0892cd::t_f51cec1c0884ef 1-21
+sections/intro.tex
+  s_50fb7b6f0892cd::t_34516d57f91c53 40-41
+data/README.md
+  s_50fb7b6f0892cd::t_99d2dd0101b6cc 19-29,36
+sections/experiments.tex
+  s_50fb7b6f0892cd::t_34516d57f91c53 18-19,31-32,39,53,60,62-63,65,68,75,77-79,86-88,93-98,101-105,118,146,167,190,194-198,204,217,223-224,226
+README.md
+  s_50fb7b6f0892cd::t_99d2dd0101b6cc 34,44-46,95
+.gitignore
+  s_f4a1c8d8c47c97::t_d905f5882d99f4 5
+data/plot_parameter_study.py
+  s_50fb7b6f0892cd::t_6906b235b3b5bf 1,23-24,29-32,34-58,60-62,65,67-68,70-72
+data/plot_sample_scaling.py
+  s_50fb7b6f0892cd::t_f37f32f9155677 1,6,13,19-31,36-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a303d3d2c35a5eebfcd5a39a98c58a3ee338431f",
+  "prompts": {},
+  "sessions": {
+    "s_50fb7b6f0892cd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25de8-3fc0-73f0-b13a-38f50237902a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "tanjuntao <iamtanjuntao@gmail.com>"
+    },
+    "s_f4a1c8d8c47c97": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a253aa-536a-7423-8ccc-54227211e08d",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "tanjuntao <iamtanjuntao@gmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_34516d57f91c53": 1,
+    "t_99d2dd0101b6cc": 1,
+    "t_de28f0e1e6f77a": 6,
+    "t_f51cec1c0884ef": 1,
+    "t_fe44c000c7181d": 6
+  }
+}
