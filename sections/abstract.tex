@@ -8,8 +8,8 @@ First, LIFT opens freshly masked per-sample gradients and Hessians once per tree
 Second, it factors regularized split gains into a single residual ratio for division-free 32-bit log-domain scoring, feeding masked shares directly into a constant-round preprocessed garbled-circuit tournament.
 Third, one vector-output pass gathers leaf statistics while retaining a secret routing basis across a bounded-error polynomial leaf solver with exact signed-floor truncation, reducing prediction updates to local linear combinations.
 We prove semi-honest simulation security with exact aggregation and routing alongside explicit split-ranking and leaf-value error bounds.
-Over WAN links on a 100,000-sample workload, LIFT trains $22.0$--$26.7\times$ faster than SiGBDT ($82.6\%$ lower communication), $29.8$--$77.3\times$ faster than Guard-GBDT and Gibbon, and $3.59$--$4.08\times$ faster ($7.50\times$ lower communication) than a matched FSS control.
-Across completed baselines on three real-world datasets, LIFT achieves \tbd{E02-Min-X}--\tbd{E02-Max-X}$\times$ WAN speedups while staying within $0.91$ points of XGBoost accuracy across six binary benchmarks.
+Over WAN links on a 100,000-sample workload under prepared-material active-online training, LIFT trains $22.0$--$26.7\times$ faster than SiGBDT ($82.6\%$ lower communication), $29.8$--$77.3\times$ faster than Guard-GBDT and Gibbon-R64, and $3.59$--$4.08\times$ faster ($7.50\times$ lower communication) than a matched FSS control.
+On three real-world datasets, LIFT trains $12.9$--$25.3\times$ faster than the fastest measured baseline on each WAN link. Its accuracy stays within 0.91 percentage points of XGBoost on the fixed splits of six binary benchmarks.
 \end{abstract}
 
 \begin{IEEEkeywords}

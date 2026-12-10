@@ -41,7 +41,7 @@ The $N$ sample identifiers are assumed aligned beforehand (e.g., via standard pr
 
 Each feature owner $P_p$ ($p\in\{0,1\}$) locally discretizes its columns into bins $\{0,\dots,B_f-1\}$ ($B_f\le B$).
 The parties agree on $\{B_f\}$, candidate ordering, feature ownership, and $(T,D,\eta,\lambda)$, yielding $K=\sum_f(B_f-1)$ candidates per internal node ($K=F(B-1)$ when uniform); bin thresholds and sample-to-bin assignments stay private.
-The initial score $\mathbf z^{(0)}$ is set to the logit of $P_0$'s label prior and secret-shared across both parties.
+The initial score $\mathbf z^{(0)}$ is set to Q$\ell_f$-quantized $\ln(\bar y/(1-\bar y))$ from $P_0$'s clamped prior $\bar y=\operatorname{clip}(\frac{1}{N}\sum_i y_i,\delta_0,1-\delta_0)$ (public $\delta_0\in(0,1/2)$, default $10^{-6}$), staying finite even for all-zero or all-one labels, and secret-shared across both parties.
 
 The goal is to train $T$ fixed-depth full binary logistic trees ($D\ge1$, $L=2^D$) without leaking private features, labels, or intermediate statistics.
 Every internal node evaluates all $K\ge1$ candidates in public order (including empty children under $\lambda>0$), giving data-oblivious control flow.
@@ -53,7 +53,7 @@ Following standard vertical tree representations~\cite{lu2023squirrel,li2025gibb
 
 \noindent\textbf{Adversary and dealer model.}
 We assume a static semi-honest adversary corrupting at most one online party $P_p$ ($p\in\{0,1\}$) over authenticated confidential channels.
-Following prior FSS learning frameworks~\cite{boyle2021mixedmode,jiang2024sigbdt,jawalkar2024orca,gupta2024sigma}, an input-independent trusted dealer $\mathcal D$ generates FSS keys, correlated arithmetic masks, and preprocessed garbled circuits offline without colluding with either party (replaceable by an independent helper or offline 2PC key generation; Section~\ref{sec:lift-discussion}).
+Following prior FSS learning frameworks~\cite{boyle2021mixedmode,jiang2024sigbdt,jawalkar2024orca,gupta2024sigma}, an input-independent trusted dealer $\mathcal D$ generates FSS keys, correlated arithmetic masks, and preprocessed garbled circuits offline without colluding with either party (an independent non-colluding helper can instantiate $\mathcal D$, while 2PC DPF/DCF generation replaces only the FSS-key portion unless Beaver, mask-product, offset, and GC materials are also 2PC-generated; Section~\ref{sec:lift-discussion}).
 Under simulation-based security~\cite{lindell2017simulation}, $P_p$'s view must be computationally simulatable from public parameters, $P_p$'s input, and its prescribed output from $\mathcal F_{\mathsf{LIFT}}$ (public split owners, $P_p$'s own split indices, and $P_p$'s leaf shares), hiding memberships, label prior, G/H vectors, histograms, candidate scores, predictions, and honest split rules.
 
 \noindent\textbf{Design goals.}

@@ -156,7 +156,7 @@ To avoid an arithmetic-to-Boolean conversion, $P_p$ applies a fresh dealer mask 
 \label{eq:lift-gc-input}
 \end{equation}
 and exchanges $\tilde s_p$ (piggybacked on the scoring confirmation frame in our runtime to save a WAN round).
-The preprocessed GC absorbs $(\tilde s-r_0^{\mathrm{gc}}-r_1^{\mathrm{gc}})\bmod 2^{\ell_s}$ internally to recover $s$ and runs a balanced tournament over all $K$ candidates in public order with tolerance $\tau_{\rm raw}$: the right candidate wins iff $s_R>s_L+\tau_{\rm raw}$ (sign-extended by one bit to $\ell_s+1$ bits to prevent overflow), ensuring deterministic tie-breaking even when all residuals vanish.
+The preprocessed GC absorbs $(\tilde s-r_0^{\mathrm{gc}}-r_1^{\mathrm{gc}})\bmod 2^{\ell_s}$ internally to recover $s$ and runs a deterministic left-to-right tolerance tournament over the $K$ candidates in fixed public order $(0,\dots,K-1)$ (height $h_{\rm tour}=\lceil\log_2 K\rceil$): each round pairs consecutive survivors $(2r,2r+1)$, keeping the right candidate iff $s_R>s_L+\tau_{\rm raw}$ (sign-extended by one bit to $\ell_s+1$ bits to prevent overflow), while an unmatched last survivor when the round count is odd advances directly by a bye without padding, fixing the comparison order for non-power-of-two $K$ and ensuring deterministic tie-breaking even when all residuals vanish.
 Unlike an FSS winner tree requiring $\lceil\log_2 K\rceil$ sequential online rounds, the preprocessed GC resolves all $K-1$ comparisons in $O(1)$ rounds per depth independent of $K$, revealing the winning owner publicly and the winning index solely to that owner.
 
 \begin{algorithm}[!t]
@@ -309,4 +309,4 @@ $\Pi_{\mathsf{Leaf}}$ & $O(1)$ & $O(NL{+}L\ell)$ & $O(NL{+}L(M{+}\ell))$ & $O((N
 
 Offline preprocessing generates $NFD$ three-coordinate aggregation DPF keys (domain widths $d+k_f$), $NL$ nine-coordinate leaf DPF keys (domain width $D-1$), and score/solver gates for $K(L-1)$ candidates and $L$ leaves, each with independent key-generation randomness.
 Compact keys trade smaller storage for online DPF tree traversal; alternatively, input-independent public-domain expansion moves DPF traversal offline at $\Theta(NCL\ell)$ bits per tree per party while keeping shifted queries and weighted reductions online.
-Crucially, because tree-level masks are independent across trees, a deployment need expand and retain only one tree at a time ($O(NCL\ell)$ peak RAM, independent of $T$), whereas pre-expanding an entire forest in memory scales linearly with $T$ (Section~\ref{sec:lift-exp-prep}).
+Crucially, because tree-level masks are independent across trees, a deployment can algorithmically expand and retain one tree at a time ($O(NCL\ell)$ working-set RAM, independent of $T$), whereas our benchmark harness pre-expands the full forest in memory, which scales linearly with $T$ (Section~\ref{sec:lift-exp-prep}).

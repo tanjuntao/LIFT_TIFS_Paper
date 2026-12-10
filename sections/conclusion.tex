@@ -4,9 +4,9 @@
 \label{sec:conclusion}
 
 We presented LIFT, a two-party secure vertical GBDT framework built around secret-partition reuse.
-By separating wide, tree-invariant statistical payloads from compact, incrementally maintained partition state—while matching bounded residual-log split scoring to a constant-round preprocessed garbled-circuit selector and retaining a single leaf routing basis across a nonlinear leaf solver—LIFT eliminates both repeated node-level payload openings and logarithmic-round split tournaments.
-We formalized $\mathcal F_{\mathsf{LIFT}}$, proved semi-honest simulation security under a one-time-opening invariant, and established exact aggregation and routing alongside explicit split-ranking and leaf-value error bounds.
-Empirically, LIFT delivers substantial WAN latency and communication reductions over prior vertical GBDT systems and a matched FSS control while matching centralized XGBoost accuracy across diverse binary benchmarks and scaling smoothly to large workloads.
+By separating wide, tree-invariant statistical payloads from compact, incrementally maintained partition state—while matching bounded residual-log scoring to a constant-round preprocessed garbled-circuit selector and retaining one leaf routing basis across a nonlinear leaf solver—LIFT eliminates both repeated node-level openings and logarithmic-round split tournaments.
+We formalized $\mathcal F_{\mathsf{LIFT}}$, proved semi-honest simulation security under a one-time-opening invariant, and established exact aggregation and routing alongside explicit split-ranking and leaf-value bounds.
+Empirically, LIFT delivers substantial online WAN latency and communication reductions over prior vertical GBDT systems and a matched FSS control while matching centralized XGBoost accuracy on fixed-split binary benchmarks and scaling to large workloads.
 
-LIFT currently targets fixed-depth binary logistic trees in the trusted-dealer preprocessing model, trading input-independent offline keys for low WAN latency, low online CPU, and compact active-online memory.
-Promising directions for future work include replacing the trusted dealer with distributed 2PC key generation, adopting memory-bounded streaming key expansion and evaluation, generalizing the leaf-solver ratio bound to regression and multi-class boosting with oblivious pruning, and extending security to malicious adversaries.
+LIFT currently targets fixed-depth binary logistic trees in the trusted-dealer preprocessing model, trading input-independent offline keys for low online WAN latency, CPU, and active RAM.
+Future work includes replacing the trusted dealer with full distributed 2PC preprocessing (covering DPF/DCF keys, Beaver and mask-product correlations, and preprocessed garbled circuits), memory-bounded streaming key expansion, extending ratio bounds to regression/multi-class boosting with oblivious pruning, and malicious security.

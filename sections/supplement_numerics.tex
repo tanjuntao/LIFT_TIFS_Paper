@@ -26,7 +26,7 @@ Exactly one leaf contributes per sample. Selector bits are unscaled, and $v_j$ a
 \subsection{Log Approximation and Split Selection}
 \label{sec:supp-score-profile}
 \noindent\textbf{Public score profile.}
-The profile uses $f_{\rm log}=24$, $q_{\log}=8$, and integer tolerance $\tau_{\rm raw}=1024$, with $\tau=2^{-f_{\rm log}}\tau_{\rm raw}$. Statistics use a common public precision $f_{\rm stat}$ with $\bar\lambda>0$ and positive regularized child denominators. Let $U_G$ bound $|\bar G_L|+|\bar G_R|$ and $U_H$ bound $\bar H$, including conversion margins. Since $\bar\Delta=\bar a_R\bar G_L-\bar a_L\bar G_R$ and $\bar a_L+\bar a_R=\bar H+2\bar\lambda$,
+The profile uses $f_{\rm log}=24$, $q_{\log}=8$, and integer tolerance $\tau_{\rm raw}=1024$, with $\tau=2^{-f_{\rm log}}\tau_{\rm raw}$. The GC tournament compares the $K$ candidates in fixed public order $(0,\dots,K-1)$ via deterministic left-to-right rounds of consecutive pairs $(2r,2r+1)$, advancing an unmatched last survivor directly by a bye when a round has odd count; because tolerance selection is non-associative, fixing this parenthesization (of height $h_{\rm tour}=\lceil\log_2 K\rceil$) makes the winning index a well-defined function in $\mathcal F_{\mathsf{LIFT}}$. Statistics use a common public precision $f_{\rm stat}$ with $\bar\lambda>0$ and positive regularized child denominators. Let $U_G$ bound $|\bar G_L|+|\bar G_R|$ and $U_H$ bound $\bar H$, including conversion margins. Since $\bar\Delta=\bar a_R\bar G_L-\bar a_L\bar G_R$ and $\bar a_L+\bar a_R=\bar H+2\bar\lambda$,
 \begin{equation}
 |\bar\Delta|\le U_G(U_H+2\bar\lambda),\qquad
 \bar V\le (U_H+2\bar\lambda)^2/4.
@@ -109,7 +109,7 @@ At $f_{\rm stat}=16$, the conversion error vanishes. For $f_{\rm stat}<16$, a co
 \noindent\textbf{Public logistic profile.}
 Let $S=2^{16}$ and $z_{\rm raw}$ be a signed Q16 prediction. The six lower probability levels are $439$, $1001$, $2257$, $4971$, $10412$, and $19854$; the center is $S/2$, and the upper levels complement and reverse the lower ones. Positive integer thresholds are $s_m=\lceil(5+10m)S/12\rceil$ ($m=0,\dots,5$) and negative thresholds are $1-s_m$. The count of thresholds at most $z_{\rm raw}$ selects one of the 13 levels.
 
-For any selected probability integer $p$, $g_{\rm raw}=p-yS$. Allowing two raw units for Hessian rounding gives
+For any selected probability integer $p$, $g_{\rm raw}=p-yS$. Under the declared Hessian rounding rule $\mathsf{Round}_h$ of $\mathcal F_{\mathrm{trunc}}$, the worst-case rounding error is bounded by two raw units:
 \[
 p-\lceil p^2/S\rceil-2\le h_{\rm raw}
 \le p-\lfloor p^2/S\rfloor+2.
@@ -117,7 +117,7 @@ p-\lceil p^2/S\rceil-2\le h_{\rm raw}
 The table satisfies $|g_{\rm raw}|\le65097$ and $434\le h_{\rm raw}\le16386$, hence $|g_i|\le150h_i$, which summation preserves as $|G_j|\le150H_j$ for every node (including empty nodes).
 
 \noindent\textbf{Normalization.}
-With $\lambda_{\rm raw}=66$, put $A=H_{\rm raw}+\lambda_{\rm raw}$ and $k=\lfloor\log_2A\rfloor$. The factor $\mu=2^{15-k}$ yields $c=(H+\lambda)\mu\in[1/2,1)$ and $n=-G\mu$ with $|n|\le150c$. At $N\le10^6$, $6\le k\le33$, so its Q20 encoding $2^{35-k}$ is exact. The integer products $A2^8\mu_{\rm raw}$ and $-G_{\rm raw}2^7\mu_{\rm raw}$ stay below $2^{44}$ and $150\cdot2^{43}$, respectively. Truncating 20 bits yields Q24 $c$ and Q23 $n$ with errors $\delta_c\le 2\cdot2^{-24}$ and $\delta_n\le 2\cdot2^{-23}$ under one-unit truncation slack.
+With $\lambda_{\rm raw}=66$, put $A=H_{\rm raw}+\lambda_{\rm raw}$ and $k=\lfloor\log_2A\rfloor$. The factor $\mu=2^{15-k}$ yields $c=(H+\lambda)\mu\in[1/2,1)$ and $n=-G\mu$ with $|n|\le150c$. At $N\le10^6$, $6\le k\le33$, so its Q20 encoding $2^{35-k}$ is exact. The integer products $A2^8\mu_{\rm raw}$ and $-G_{\rm raw}2^7\mu_{\rm raw}$ stay below $2^{44}$ and $150\cdot2^{43}$, respectively. Truncating 20 bits via the declared operator $\mathsf{Trunc}_{\mathrm{norm}}$ yields Q24 $c$ and Q23 $n$ whose worst-case errors satisfy $\delta_c\le 2\cdot2^{-24}$ and $\delta_n\le 2\cdot2^{-23}$ under one-unit truncation slack (while the final leaf output uses deterministic exact signed floor).
 
 \noindent\textbf{Error propagation.}
 Let exact normalized inputs satisfy $c\in[c_{\min},1)$ with $c_{\min}=1/2$ and $|n|\le\rho c$, and let $|\tilde c-c|\le\delta_c<c_{\min}$ and $|\tilde n-n|\le\delta_n$. Then
