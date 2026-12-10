@@ -2,11 +2,7 @@ New_IEEEtran_how-to.tex
 fig1.png
 .local-tools/
 *.DS_Store
-*.pdf
-*.png
-*.jpg
-*.jpeg
-
+reviews/
 
 
 # LaTeX intermediate files, regardless of the document name or directory.

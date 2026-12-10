@@ -19,7 +19,7 @@ XGBoost & 94.89/92.78/97.82 & 93.26/94.05/98.11 & 81.97/48.24/88.04 & 88.22/81.0
 Q16 plaintext & 94.16/91.67/99.20 & 93.22/94.01/97.97 & 81.63/50.00/87.45 & 86.84/78.00/93.50 & 98.32/98.94/99.52 & --- \\
 SiGBDT & 95.62/93.75/98.64 & 93.31/94.09/98.10 & 82.19/49.52/88.12 & 88.38/81.26/94.66 & 98.74/99.20/99.49 & 75.37/75.85/82.69 \\
 Guard-GBDT & 94.89/92.47/99.46 & 91.90/92.89/96.68 & 78.22/38.40/82.52 & 87.65/80.05/92.87 & 93.83/96.19/98.82 & 68.26/65.94/75.63 \\
-Gibbon & 94.16/91.67/99.38 & 93.62/94.39/97.99 & 81.45/50.69/87.39 & 87.75/79.85/92.90 & 97.24/98.26/99.31 & --- \\
+Gibbon-R64 & 94.16/91.67/99.38 & 93.62/94.39/97.99 & 81.45/50.69/87.39 & 87.75/79.85/92.90 & 97.24/98.26/99.31 & --- \\
 \textbf{LIFT} & \textbf{95.62/93.75/99.38} & \textbf{93.26/94.06/98.25} & \textbf{81.96/46.03/88.26} & \textbf{88.70/81.79/95.24} & \textbf{99.01/99.37/99.50} & \textbf{74.46/75.67/82.72} \\
 \bottomrule
 \end{tabular}
@@ -80,28 +80,28 @@ Prediction update & $31.17 / 0.62$ & $196.74 / 0.32$ \\
 \end{table}
 
 \noindent\textbf{Parameter and precision details.}
-Table~\ref{tab:supp-params} gives per-tree communication for the WAN-B parameter sweeps. The synthetic sweep at 250K, 500K, and 1M rows uses 14, 13, and 12 fractional bits for the split statistics, respectively. The \texttt{a9a}, \texttt{Skin}, and \texttt{Covtype} workloads use 16, 14, and 13 bits, respectively. The fractional precision follows from public workload bounds. The histogram and leaf paths retain Q16.
+Table~\ref{tab:supp-params} gives active-online time and sender traffic for the WAN-B parameter sweeps. The synthetic sweep at 250K, 500K, and 1M rows uses 14, 13, and 12 fractional bits for the split statistics, respectively. The \texttt{a9a}, \texttt{Skin}, and \texttt{Covtype} workloads use 16, 14, and 13 bits, respectively. The fractional precision follows from public workload bounds. The histogram and leaf paths retain Q16.
 
 \begin{table}[!t]
-\caption{Per-tree communication in the WAN-B parameter sweeps (MiB/tree).}
+\caption{WAN-B parameter sweeps. Cells give parameter value / seconds per tree / MiB per tree.}
 \label{tab:supp-params}
 \centering
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\setlength{\tabcolsep}{2.7pt}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-Param. & \multicolumn{4}{c}{Value / Comm. (MiB/tree)} \\
+Param. & \multicolumn{4}{c}{Value / Time / Comm.} \\
 \midrule
-$F$ & $8/4.68$ & $16/5.17$ & $32/6.16$ & $64/7.97$ \\
-$D$ & $3/4.57$ & $4/5.17$ & $5/6.37$ & $6/8.59$ \\
-$B$ & $4/4.63$ & $8/5.17$ & $16/6.25$ & $32/8.23$ \\
-$T$ & $5/5.17$ & $10/5.16$ & $15/5.16$ & $20/5.16$ \\
+$F$ & 8 / 12.41 / 4.68 & 16 / 13.02 / 5.17 & 32 / 14.82 / 6.16 & 64 / 18.83 / 7.97 \\
+$D$ & 3 / 9.98 / 4.57 & 4 / 13.02 / 5.17 & 5 / 17.60 / 6.37 & 6 / 24.79 / 8.59 \\
+$B$ & 4 / 12.09 / 4.63 & 8 / 13.02 / 5.17 & 16 / 15.12 / 6.25 & 32 / 19.26 / 8.23 \\
+$T$ & 5 / 13.02 / 5.17 & 10 / 12.90 / 5.16 & 15 / 12.87 / 5.16 & 20 / 13.10 / 5.16 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \noindent\textbf{Preparation and memory.}
-Table~\ref{tab:supp-preparation} records preparation with existing material for the large synthetic sweep and real workloads. The compact aggregation and leaf material occupies 9.74, 19.47, and 38.92~GiB per party for the three synthetic sizes (and 3.91~GiB at $N=100$K, 7.07~GiB on \texttt{a9a} for exact-floor dealer material). These sizes cover the two protocols' files; preparation measurements also account for restoring auxiliary material. At $N=100{,}000$ on WAN-B, increasing $T$ from 10 to 20 raises peak memory from 49.82 to 99.66~GiB.
+Table~\ref{tab:supp-preparation} reports a separate full-forest expansion experiment using existing material for the large synthetic sweep and real workloads. The compact aggregation and leaf material occupies 9.74, 19.47, and 38.92~GiB per party for the three synthetic sizes (and 3.91~GiB at $N=100$K, 7.07~GiB on \texttt{a9a} for exact-floor dealer material). These sizes cover the two protocols' files; preparation measurements also account for restoring auxiliary material. At $N=100{,}000$ on WAN-B, increasing $T$ from 10 to 20 raises peak memory from 49.82 to 99.66~GiB.
 
 \begin{table}[!t]
 \caption{Full-forest preparation time (s per five-tree forest) and peak RSS (GiB) across large synthetic and real-world workloads.}
@@ -123,7 +123,7 @@ Synthetic, $N=1$M & 1310.67 & 1318.86 & 243.36 \\
 \end{tabular}
 \end{table}
 
-On the default workload, the two parties consume a total of 81.74 CPU core-seconds for LIFT on WAN-B (75.74 on LAN), compared with 9,311.91 for SiGBDT, 9,372.20 for Guard-GBDT, and 169.22 for Gibbon (94.31 on LAN). These are cumulative process CPU counters for the five-tree run. Table~\ref{tab:supp-memory} gives the corresponding default-workload memory peaks and five-tree fresh material costs.
+On the default workload, the two parties consume a total of 81.74 CPU core-seconds for LIFT on WAN-B (75.74 on LAN), compared with 9,311.91 for SiGBDT, 9,372.20 for Guard-GBDT, and 169.22 for Gibbon-R64 (94.31 on LAN). These are cumulative process CPU counters for the five-tree run. Table~\ref{tab:supp-memory} gives the corresponding default-workload memory peaks and five-tree fresh material costs.
 
 \begin{table}[!t]
 \caption{Default-workload ($N=100$K, $T=5$) peak RSS and five-tree fresh material costs per party ($^\dagger$dealerless: RLWE keygen $<1$~s).}
@@ -137,7 +137,7 @@ Method & RSS (GiB) & KeyGen (s) & Size (GiB) & Load (s) \\
 \midrule
 SiGBDT & 14.69 & \tbd{SiG-KG5} & \tbd{SiG-Sz5} & \tbd{SiG-Ld5} \\
 Guard-GBDT & 16.86 & \tbd{G-KG5} & \tbd{G-Sz5} & \tbd{G-Ld5} \\
-Gibbon$^\dagger$ & 5.36 & N/A & N/A & N/A \\
+Gibbon-R64$^\dagger$ & 5.36 & N/A & N/A & N/A \\
 \textbf{LIFT} & \textbf{4.67} & \textbf{\tbd{LIFT-KG5}} & \textbf{\tbd{LIFT-Sz5}} & \textbf{\tbd{LIFT-Ld5}} \\
 \bottomrule
 \end{tabular}

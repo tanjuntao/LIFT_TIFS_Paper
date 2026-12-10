@@ -31,7 +31,7 @@ data/                           # 绘图数据与绘图代码
   README.md
 ```
 
-Preliminaries、Problem Formulation、The LIFT Framework、Security and Correctness 和 Related Work 已写入英文初稿。Performance Evaluation 和 Additional Experiments 已按大纲展开，绘图数据和复现命令见 data/README.md。补充材料还包含构造、联合安全证明和数值推导。摘要、Introduction 和 Conclusion 已依据最新正文和研究写作大纲完成。真实数据相对最快安全基线的在线加速范围在 Introduction 中以红色 XXX 标出，待对应实验完成后填写；实验章节原有待补结果继续保留占位。当前工作标题为 `LIFT: Low-Interaction FSS-Based Training of GBDTs via Secret-Partition Reuse`，标题与作者信息统一在 `sections/frontmatter.tex` 中维护。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
+Preliminaries、Problem Formulation、The LIFT Framework、Security and Correctness 和 Related Work 已写入英文初稿。Performance Evaluation 和 Additional Experiments 已按大纲展开，绘图数据和复现命令见 data/README.md。补充材料还包含构造、联合安全证明和数值推导。摘要、Introduction 和 Conclusion 已依据最新正文和研究写作大纲完成。当前工作标题为 `LIFT: Low-Interaction FSS-Based Training of GBDTs via Secret-Partition Reuse`，标题与作者信息统一在 `sections/frontmatter.tex` 中维护。调整章节顺序或新增章节时，在 `main.tex` 中维护相应的 `\input{sections/文件名}`。
 
 2026-11-12 全文审校补充了协议输入输出、两层树示例、分区聚合伪代码、公开数值范围检查及归一化误差推导，并统一了实际桶数与 FSS 补齐域、学习率缩放和掩码记号。实验按既有数值和比较方式统一报告在线时间。该轮正文编译为 11 页，补充材料为 5 页；正文后续为摘要、Introduction 和 Conclusion 预留篇幅。审校记录与验证结果位于 `ppml_engine/research/paper_planning/20261112_full_review/`。
 
@@ -41,7 +41,9 @@ Overview 图在 commit `ea9a641` 之后重绘为通栏机制图，采用可编�
 
 方法节现包含四个算法：Weighted Aggregation、Split Selection、Leaf Weight Computation and Prediction Update、Secure GBDT Training。所有算法在开头统一列出 Input / Output；两个新增协议算法突出评分完成与 GC 输入的联合交换，以及跨叶值求解器保留路由状态的顺序。该轮以 commit `8ee2a5e` 为基线，正文 13 页、补充材料 5 页，记录位于 `ppml_engine/research/paper_planning/20261112_algorithm_blocks/`。
 
-2026-11-12 内容扩充增加了 Introduction 中树级统计与秘密分区的直观解释，将质量主表扩为六个数据集的 Accuracy / ROC-AUC 双指标表，并新增四面板协议微基准图。图的数据、单调用边界与复现脚本见 `data/README.md`。该轮正文为 13 页（含参考文献），补充材料为 5 页；跨方法规模比较在实验章节保留注释模板，待基线结果完成后替换现有规模图。正文当前已接近 13 页预算，后续新增图表需要结合现有图表布局安排。构建、数值核对与页面检查记录位于 `ppml_engine/research/paper_planning/20261112_content_expansion/`。
+2026-11-12 内容扩充增加了 Introduction 中树级统计与秘密分区的直观解释，将质量主表扩为六个数据集的 Accuracy / ROC-AUC 双指标表，并新增四面板协议微基准图。图的数据、单调用边界与复现脚本见 `data/README.md`。该轮正文为 13 页（含参考文献），补充材料为 5 页。正文当前已接近 13 页预算，后续新增图表需要结合现有图表布局安排。构建、数值核对与页面检查记录位于 `ppml_engine/research/paper_planning/20261112_content_expansion/`。
+
+2026-12-10 在线实验已更新到正文、补充材料与两张矢量图。数据路径、计时口径和队列中余下的两项见 `data/README.md`。
 
 ## 图片与绘图材料
 
@@ -90,4 +92,4 @@ pdflatex -interaction=nonstopmode -halt-on-error main.tex
 pdflatex -interaction=nonstopmode -halt-on-error supplement.tex
 ```
 
-正文预算为 13 页（含参考文献），补充材料为 5 页。当前论文协议的叶值最终截断采用精确 floor 和额外的低位进位 DCF；此前运行时间对应修改前的协议，正式实验需要先完成这一步的实现与验证并计入成本。详细状态和推导校验记录保存在研究归档中。
+正文预算为 13 页（含参考文献），补充材料为 5 页。当前论文协议的叶值最终截断采用精确 floor 和额外的低位进位 DCF，默认 LIFT 和新一轮在线实验已使用这一路径。详细状态和推导校验记录保存在研究归档中。
