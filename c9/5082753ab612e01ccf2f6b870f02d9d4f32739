@@ -1,0 +1,28 @@
+sections/abstract.tex
+  s_50fb7b6f0892cd::t_d2c0af80c7900c 11-12
+sections/experiments.tex
+  s_50fb7b6f0892cd::t_8be0fd32ad33ab 18-19,29-34,40,54,61,63-64,66,69,76,78-80,87-89,91,94-99,102-106,119,145-148,155,162,167-168,172-173,176-178,181-183,190-191,195-199,205,218,224-227,233-234,237-238
+sections/intro.tex
+  s_50fb7b6f0892cd::t_00cf13310bae57 12,40-41
+sections/supplement_experiments.tex
+  s_50fb7b6f0892cd::t_c37863e3850b4d 13-14,23,31,36,39,46-47,54,57,85,88,91-92,95,97-100,105-106,109,113-114,129,132,137,144,149-155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c95082753ab612e01ccf2f6b870f02d9d4f32739",
+  "prompts": {},
+  "sessions": {
+    "s_50fb7b6f0892cd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25de8-3fc0-73f0-b13a-38f50237902a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "tanjuntao <iamtanjuntao@gmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_07088a3c7d716a": 1
+  }
+}
